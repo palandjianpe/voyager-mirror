@@ -1,7 +1,7 @@
 // Voyager Mirror: app wiring and the frame loop.
 import * as THREE from 'three';
 import { Tracker, type FaceState, type FrameSource } from './tracker';
-import { Character, makePose } from './character';
+import { Character, makePose, P } from './character';
 import { Rig } from './rig';
 import { Backdrop, type SceneName } from './scenes';
 import { Effects, EFFECTS, type EffectId } from './effects';
@@ -53,10 +53,14 @@ function resize() {
   renderer.setSize(stageW, stageH, false);
   const aspect = stageW / stageH;
   persp.aspect = aspect;
-  // Full body keeps the whole character in view, with room to raise her arms and step sideways.
-  // Upper body frames her from the hips up, for when you sit close to the camera.
+  // Full body keeps the whole character in view, with room to raise the arms and step sideways.
+  // Upper body frames from the hips up, for when you sit close to the camera. Both follow the
+  // current character's own height, so the toddler and the piglet fill the frame like the others.
   const tan = Math.tan(THREE.MathUtils.degToRad(persp.fov / 2));
-  const [h, w, cy] = framing === 'upper' ? [1.6, 1.5, 1.36] : [2.9, 2.3, 1.02];
+  const hipY = P.ankleH + P.lowerLeg + P.upperLeg, topY = hipY + P.torso + P.neck + P.headR * 2;
+  const [h, w, cy] = framing === 'upper'
+    ? [(topY - hipY) * 1.6, (topY - hipY) * 1.5, hipY + (topY - hipY) * 0.6]
+    : [topY * 1.65, topY * 1.3, topY * 0.58];
   const dist = Math.max(h / (2 * tan), w / (2 * tan * aspect));
   persp.position.set(0, cy + 0.1, dist); persp.lookAt(0, cy, 0);
   persp.updateProjectionMatrix();
@@ -158,7 +162,7 @@ glCanvas.addEventListener('pointerdown', () => panels.forEach((p) => ($('panel-'
 document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => (b.onclick = () => setMode(b.dataset.mode as Mode)));
 document.querySelectorAll<HTMLButtonElement>('[data-frame]').forEach((b) => (b.onclick = () => setFraming(b.dataset.frame as Framing)));
 
-buildDressPanel($('panel-dress'), look, (l) => character.setLook(l));
+buildDressPanel($('panel-dress'), look, (l) => { character.setLook(l); resize(); });
 const renderScenePanel = buildScenePanel($('panel-scene'), () => backdrop.name, setScene);
 
 $('btnPhoto').onclick = () => { capture.photo(); const f = $('flash'); f.classList.remove('go-flash'); void f.offsetWidth; f.classList.add('go-flash'); };

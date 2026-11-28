@@ -4,35 +4,104 @@
 import * as THREE from 'three';
 import type { FaceState } from './tracker';
 
-export type HairStyle = 'waves' | 'cards' | 'puffs' | 'long' | 'ponytail' | 'braids' | 'bob';
-export type Outfit = 'voyager' | 'dress' | 'shorts';
-export type Accessory = 'none' | 'flower' | 'starfish' | 'bow';
-export type Prop = 'oar' | 'none';
+export type HairStyle = 'waves' | 'cards' | 'topknot' | 'mop' | 'sleek' | 'puffs' | 'long' | 'ponytail' | 'braids' | 'bob' | 'none';
+export type Outfit = 'voyager' | 'wrap' | 'sundress' | 'gown' | 'natural' | 'dress' | 'shorts';
+export type Accessory = 'none' | 'flower' | 'crown' | 'starfish' | 'bow';
+export type Prop = 'oar' | 'spear' | 'lantern' | 'none';
+export type Body = 'voyager' | 'mighty' | 'little' | 'star' | 'rooster' | 'piglet';
 
 export interface Look {
-  skin: string; hairStyle: HairStyle; hairColor: string; eyeColor: string;
+  body: Body; skin: string; hairStyle: HairStyle; hairColor: string; eyeColor: string;
   outfit: Outfit; topColor: string; bottomColor: string;
   accessory: Accessory; accentColor: string; prop: Prop;
+  beard: 'none' | 'curly'; companion: 'none' | 'owl';
 }
 
 export const DEFAULT_LOOK: Look = {
-  skin: '#b47650', hairStyle: 'waves', hairColor: '#21150f', eyeColor: '#4a2c1a',
+  body: 'voyager', skin: '#b47650', hairStyle: 'waves', hairColor: '#21150f', eyeColor: '#4a2c1a',
   outfit: 'voyager', topColor: '#ff7a59', bottomColor: '#f1e2c2',
-  accessory: 'flower', accentColor: '#f2b134', prop: 'oar',
+  accessory: 'flower', accentColor: '#f2b134', prop: 'oar', beard: 'none', companion: 'none',
 };
 
+/** The ready-made characters at the top of Dress up. Each is a whole look; any part can be changed afterwards. */
+export const CHARACTERS: { id: Body; label: string; look: Look }[] = [
+  { id: 'voyager', label: 'Island voyager', look: { ...DEFAULT_LOOK } },
+  { id: 'mighty', label: 'Mighty islander', look: {
+    body: 'mighty', skin: '#8f5b3b', hairStyle: 'topknot', hairColor: '#1b120d', eyeColor: '#3b2416', outfit: 'wrap',
+    topColor: '#1f4fb0', bottomColor: '#1f4fb0', accessory: 'none', accentColor: '#c9a26a', prop: 'spear', beard: 'curly', companion: 'none' } },
+  { id: 'little', label: 'Little islander', look: {
+    body: 'little', skin: '#b07250', hairStyle: 'mop', hairColor: '#24160f', eyeColor: '#4a2c1a', outfit: 'sundress',
+    topColor: '#f6c932', bottomColor: '#f6c932', accessory: 'flower', accentColor: '#ff6a3d', prop: 'none', beard: 'none', companion: 'none' } },
+  { id: 'star', label: 'Star navigator', look: {
+    body: 'star', skin: '#a8694a', hairStyle: 'sleek', hairColor: '#17100c', eyeColor: '#3a2a1a', outfit: 'gown',
+    topColor: '#1a2a64', bottomColor: '#1a2a64', accessory: 'crown', accentColor: '#e9b949', prop: 'lantern', beard: 'none', companion: 'owl' } },
+  { id: 'rooster', label: 'Rooster pal', look: {
+    body: 'rooster', skin: '#fbf1dc', hairStyle: 'none', hairColor: '#21150f', eyeColor: '#2a1a10', outfit: 'natural',
+    topColor: '#f0b23c', bottomColor: '#1d8f8a', accessory: 'none', accentColor: '#2f62c4', prop: 'none', beard: 'none', companion: 'none' } },
+  { id: 'piglet', label: 'Piglet pal', look: {
+    body: 'piglet', skin: '#f6b3bd', hairStyle: 'none', hairColor: '#21150f', eyeColor: '#2a1a10', outfit: 'natural',
+    topColor: '#c58a6a', bottomColor: '#f6b3bd', accessory: 'none', accentColor: '#ff7a59', prop: 'none', beard: 'none', companion: 'none' } },
+];
+
 export const PALETTE = {
-  skin: ['#f6d3b8', '#e8b48c', '#c98a5e', '#b47650', '#a0673f', '#6f4428'],
+  skin: ['#f6d3b8', '#e8b48c', '#c98a5e', '#b47650', '#a0673f', '#8f5b3b', '#6f4428', '#fbf1dc', '#f6b3bd'],
   hair: ['#21150f', '#5b3520', '#a8572a', '#e0b060', '#d94f70', '#3f7fd9', '#7a4fd0'],
   eyes: ['#4a2c1a', '#2f7d4f', '#2f6fb5', '#7a5cc0'],
   cloth: ['#ff7a59', '#f2b134', '#f1e2c2', '#d4513a', '#1fa8a0', '#f2c14e', '#e0456b', '#4f7fe0', '#7ac74f', '#9a5fd6'],
 };
 
-/** Body proportions in scene units for puppet mode. */
+/**
+ * Body proportions in scene units for puppet mode. These are the current character's
+ * measurements: they are swapped in from BODIES whenever the character changes, and the
+ * rig, camera framing and effects all read them from here.
+ */
 export const P = {
   headR: 0.235, torso: 0.46, neck: 0.07, shoulderHalf: 0.17, hipHalf: 0.1,
   upperArm: 0.27, foreArm: 0.25, hand: 0.09,
   upperLeg: 0.36, lowerLeg: 0.34, foot: 0.17, ankleH: 0.06,
+};
+
+// Torso silhouettes as (radius, height) pairs from the hips up, in torso units (0.52 tall).
+const FIGURE = [[0.001, -0.03], [0.13, -0.02], [0.152, 0.03], [0.14, 0.12], [0.127, 0.2], [0.14, 0.29], [0.166, 0.37],
+  [0.176, 0.43], [0.18, 0.475], [0.15, 0.52], [0.08, 0.548], [0.001, 0.555]];
+const BARREL = [[0.001, -0.03], [0.15, -0.02], [0.18, 0.05], [0.19, 0.15], [0.19, 0.27], [0.2, 0.37], [0.2, 0.45],
+  [0.17, 0.51], [0.1, 0.55], [0.001, 0.56]];
+const TODDLER = [[0.001, -0.03], [0.13, -0.02], [0.16, 0.06], [0.175, 0.17], [0.17, 0.3], [0.16, 0.4], [0.13, 0.48],
+  [0.07, 0.53], [0.001, 0.54]];
+const BIRD = [[0.001, -0.08], [0.17, -0.07], [0.26, 0.04], [0.29, 0.17], [0.27, 0.31], [0.21, 0.43], [0.14, 0.5],
+  [0.08, 0.54], [0.001, 0.555]];
+const PIG = [[0.001, -0.04], [0.16, -0.03], [0.2, 0.08], [0.215, 0.2], [0.2, 0.32], [0.17, 0.42], [0.12, 0.5],
+  [0.06, 0.54], [0.001, 0.55]];
+
+interface BodySpec {
+  p: typeof P;
+  /** Limb thickness multiplier. */ bulk: number;
+  /** Pelvis and skirt width multiplier. */ hips: number;
+  profile: number[][];
+  species: 'human' | 'bird' | 'pig';
+  /** Eye size and spacing in head radii, resting lid angles, and eye width. `wing` adds an eyeliner flick. */
+  eye: { re: number; ex: number; open: number; lower: number; sx: number; wing: boolean };
+  /** Brow thickness (0 hides the brows) and nose size, relative to the voyager's. */
+  brow: number; nose: number;
+}
+const BODIES: Record<Body, BodySpec> = {
+  voyager: { p: { ...P }, bulk: 1, hips: 1, profile: FIGURE, species: 'human',
+    eye: { re: 0.2, ex: 0.4, open: -0.78, lower: -2.15, sx: 1.2, wing: true }, brow: 1, nose: 1 },
+  mighty: { p: { headR: 0.25, torso: 0.56, neck: 0.05, shoulderHalf: 0.27, hipHalf: 0.14, upperArm: 0.3, foreArm: 0.28, hand: 0.12,
+    upperLeg: 0.37, lowerLeg: 0.33, foot: 0.21, ankleH: 0.07 }, bulk: 1.8, hips: 1.45, profile: BARREL, species: 'human',
+    eye: { re: 0.17, ex: 0.4, open: -0.72, lower: -2.2, sx: 1.25, wing: false }, brow: 1.6, nose: 1.45 },
+  little: { p: { headR: 0.27, torso: 0.3, neck: 0.025, shoulderHalf: 0.125, hipHalf: 0.08, upperArm: 0.15, foreArm: 0.13, hand: 0.075,
+    upperLeg: 0.17, lowerLeg: 0.15, foot: 0.12, ankleH: 0.05 }, bulk: 0.95, hips: 0.8, profile: TODDLER, species: 'human',
+    eye: { re: 0.26, ex: 0.42, open: -1.05, lower: -2.5, sx: 1.0, wing: false }, brow: 0.85, nose: 0.8 },
+  star: { p: { headR: 0.225, torso: 0.48, neck: 0.08, shoulderHalf: 0.165, hipHalf: 0.1, upperArm: 0.28, foreArm: 0.26, hand: 0.09,
+    upperLeg: 0.38, lowerLeg: 0.36, foot: 0.17, ankleH: 0.06 }, bulk: 0.95, hips: 1, profile: FIGURE, species: 'human',
+    eye: { re: 0.19, ex: 0.4, open: -0.72, lower: -2.1, sx: 1.3, wing: true }, brow: 1, nose: 0.95 },
+  rooster: { p: { headR: 0.16, torso: 0.4, neck: 0.1, shoulderHalf: 0.12, hipHalf: 0.07, upperArm: 0.2, foreArm: 0.2, hand: 0.1,
+    upperLeg: 0.2, lowerLeg: 0.34, foot: 0.15, ankleH: 0.04 }, bulk: 1.1, hips: 1.0, profile: BIRD, species: 'bird',
+    eye: { re: 0.26, ex: 0.4, open: -1.1, lower: -2.6, sx: 1.0, wing: false }, brow: 0.7, nose: 0 },
+  piglet: { p: { headR: 0.3, torso: 0.32, neck: 0.02, shoulderHalf: 0.15, hipHalf: 0.1, upperArm: 0.14, foreArm: 0.12, hand: 0.07,
+    upperLeg: 0.14, lowerLeg: 0.12, foot: 0.1, ankleH: 0.05 }, bulk: 1.35, hips: 1.15, profile: PIG, species: 'pig',
+    eye: { re: 0.2, ex: 0.42, open: -1.0, lower: -2.45, sx: 1.0, wing: false }, brow: 0, nose: 0 },
 };
 
 /** Joint positions for one frame. "L" and "R" are the character's own left and right. */
@@ -162,6 +231,135 @@ function skirtTexture(base: string, motif: string) {
   });
 }
 
+/** Wrap skirt: bold white zigzags and diamonds on a solid colour. Canvas top is the waist. */
+function lavaTexture(base: string, motif: string) {
+  return canvasTex(512, 512, 3, false, (g) => {
+    g.fillStyle = base; g.fillRect(0, 0, 512, 512);
+    g.strokeStyle = motif; g.fillStyle = motif; g.lineWidth = 12; g.lineJoin = 'miter';
+    const zig = (y: number, h: number) => { g.beginPath(); for (let x = -32; x <= 544; x += 64) { g.lineTo(x, y + h); g.lineTo(x + 32, y - h); } g.stroke(); };
+    zig(190, 22); zig(430, 22);
+    for (let x = 32; x < 512; x += 85.3) {
+      g.lineWidth = 9; g.beginPath(); g.moveTo(x, 270); g.lineTo(x + 34, 312); g.lineTo(x, 354); g.lineTo(x - 34, 312); g.closePath(); g.stroke();
+      g.beginPath(); g.moveTo(x, 296); g.lineTo(x + 13, 312); g.lineTo(x, 328); g.lineTo(x - 13, 312); g.closePath(); g.fill();
+    }
+    g.fillRect(0, 488, 512, 10);
+  });
+}
+
+/** Sundress print: little white five-petal flowers. */
+function printTexture(base: string) {
+  let seed = 4;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  return canvasTex(256, 256, 3, false, (g) => {
+    g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+    for (let gx = 0; gx < 4; gx++) for (let gy = 0; gy < 4; gy++) {
+      const x = gx * 64 + 32 + (rnd() - 0.5) * 24 + (gy % 2) * 32, y = gy * 64 + 32 + (rnd() - 0.5) * 24;
+      g.fillStyle = '#ffffff';
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + rnd(); g.beginPath(); g.arc(x + Math.cos(a) * 9, y + Math.sin(a) * 9, 7, 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = '#ffd35a'; g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill();
+    }
+  });
+}
+
+/** Little four-pointed stars, used on the gown and the cape. */
+function starPoint(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  g.beginPath();
+  for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * 0.3 : r, a = (i / 8) * Math.PI * 2; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  g.closePath(); g.fill();
+}
+
+/** Gown: deep colour scattered with tiny gold stars, with a gold line at the hem. Canvas top is the waist. */
+function gownTexture(base: string, gold: string) {
+  let seed = 8;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  return canvasTex(512, 512, 3, false, (g) => {
+    g.fillStyle = base; g.fillRect(0, 0, 512, 512);
+    g.fillStyle = gold;
+    for (let i = 0; i < 70; i++) starPoint(g, rnd() * 512, rnd() * 490, 2 + rnd() * 4);
+    g.fillRect(0, 496, 512, 9);
+  });
+}
+
+/** Cape: a deeper blue night sky with gold stars joined by faint constellation lines. */
+function capeTexture(base: string, gold: string) {
+  let seed = 15;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  return canvasTex(512, 512, 2, false, (g) => {
+    g.fillStyle = shade(base, 0.85); g.fillRect(0, 0, 512, 512);
+    for (let c = 0; c < 5; c++) {
+      const pts: [number, number][] = [];
+      let x = rnd() * 512, y = rnd() * 460;
+      for (let i = 0; i < 5; i++) { pts.push([x, y]); x += (rnd() - 0.5) * 110; y += (rnd() - 0.3) * 70; }
+      g.strokeStyle = gold; g.globalAlpha = 0.45; g.lineWidth = 1.5; g.beginPath(); pts.forEach(([px, py]) => g.lineTo(px, py)); g.stroke();
+      g.globalAlpha = 1; g.fillStyle = gold; pts.forEach(([px, py]) => starPoint(g, px, py, 5 + rnd() * 4));
+    }
+    g.fillStyle = gold;
+    for (let i = 0; i < 40; i++) starPoint(g, rnd() * 512, rnd() * 512, 1.5 + rnd() * 2.5);
+  });
+}
+
+/** Rows of rounded feathers with pointed tips along the bottom edge (cut out). Canvas top is the top edge. */
+function featherTexture(color: string) {
+  return canvasTex(256, 128, 8, true, (g) => {
+    g.fillStyle = color; g.fillRect(0, 0, 256, 128);
+    g.strokeStyle = shade(color, 0.78); g.lineWidth = 3;
+    for (let row = 0; row < 4; row++) for (let x = (row % 2) * 16; x < 272; x += 32) {
+      g.beginPath(); g.arc(x, 18 + row * 28, 16, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+    }
+    cut(g, () => { for (let x = 0; x < 256; x += 32) { g.moveTo(x, 129); g.lineTo(x, 104); g.lineTo(x + 16, 128); g.lineTo(x + 32, 104); g.lineTo(x + 32, 129); g.closePath(); } });
+  });
+}
+
+/**
+ * Geometric tattoo band for an arm: solid border lines with rows of chevrons, waves and dots
+ * between them. `turtle` adds a row of small geometric sea turtles. Canvas top is the shoulder end.
+ */
+function tattooTexture(skin: string, turtle: boolean) {
+  const ink = '#1d130e';
+  return canvasTex(256, 256, 1, true, (g) => {
+    g.fillStyle = skin; g.fillRect(0, 0, 256, 256);
+    g.fillStyle = ink; g.strokeStyle = ink;
+    if (turtle) {
+      g.fillRect(0, 150, 256, 7); g.fillRect(0, 214, 256, 7);
+      for (let x = 32; x < 256; x += 64) {
+        const y = 185;
+        g.beginPath(); g.ellipse(x, y, 13, 16, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = skin; g.beginPath(); g.moveTo(x, y - 10); g.lineTo(x + 7, y); g.lineTo(x, y + 10); g.lineTo(x - 7, y); g.closePath(); g.fill();
+        g.fillStyle = ink;
+        for (const [dx, dy] of [[-15, -9], [15, -9], [-13, 11], [13, 11]]) { g.beginPath(); g.ellipse(x + dx, y + dy, 6, 3.5, Math.atan2(dy, dx), 0, Math.PI * 2); g.fill(); }
+        g.beginPath(); g.arc(x, y - 21, 5, 0, Math.PI * 2); g.fill();
+      }
+      return;
+    }
+    g.fillRect(0, 62, 256, 9); g.fillRect(0, 186, 256, 9);
+    g.lineWidth = 7; g.lineJoin = 'miter';
+    g.beginPath(); for (let x = -16; x <= 272; x += 32) { g.lineTo(x, 104); g.lineTo(x + 16, 84); } g.stroke();
+    g.lineWidth = 5;
+    for (let x = 0; x < 256; x += 32) { g.beginPath(); g.arc(x + 16, 140, 14, Math.PI, 0); g.stroke(); }
+    for (let x = 8; x < 256; x += 16) { g.beginPath(); g.arc(x, 168, 3.5, 0, Math.PI * 2); g.fill(); }
+  });
+}
+
+/** The tattoo over one shoulder and the upper chest: bands of the same motifs on a see-through background. */
+function chestTattooTexture() {
+  const ink = '#1d130e';
+  return canvasTex(512, 256, 1, true, (g) => {
+    g.clearRect(0, 0, 512, 256);
+    g.fillStyle = ink; g.strokeStyle = ink;
+    g.fillRect(0, 30, 512, 10); g.fillRect(0, 210, 512, 10);
+    g.lineWidth = 9; g.lineJoin = 'miter';
+    g.beginPath(); for (let x = -20; x <= 532; x += 40) { g.lineTo(x, 90); g.lineTo(x + 20, 60); } g.stroke();
+    g.lineWidth = 7;
+    for (let x = 0; x < 512; x += 40) { g.beginPath(); g.arc(x + 20, 150, 18, Math.PI, 0); g.stroke(); }
+    for (let x = 10; x < 512; x += 20) { g.beginPath(); g.arc(x, 186, 4.5, 0, Math.PI * 2); g.fill(); }
+    // Soft fade at the left and right ends, so the design tapers off around the shoulder.
+    g.globalCompositeOperation = 'destination-in';
+    const fade = g.createLinearGradient(0, 0, 512, 0);
+    fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(0.15, 'rgba(0,0,0,1)'); fade.addColorStop(0.85, 'rgba(0,0,0,1)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = fade; g.fillRect(0, 0, 512, 256);
+  });
+}
+
 /** Abalone shell: blue-green with wavy pearly growth lines. */
 function abaloneTexture() {
   let seed = 5;
@@ -197,9 +395,7 @@ function grassTexture() {
   });
 }
 
-// Body silhouettes for the torso, as (radius, height) pairs from the hips up.
-const FIGURE = [[0.001, -0.03], [0.13, -0.02], [0.152, 0.03], [0.14, 0.12], [0.127, 0.2], [0.14, 0.29], [0.166, 0.37],
-  [0.176, 0.43], [0.18, 0.475], [0.15, 0.52], [0.08, 0.548], [0.001, 0.555]];
+// The tunic outfits' torso shape, as (radius, height) pairs from the hips up.
 const TUNIC = [[0.001, -0.03], [0.13, -0.02], [0.152, 0.03], [0.156, 0.14], [0.172, 0.3], [0.2, 0.43],
   [0.195, 0.49], [0.14, 0.535], [0.07, 0.555], [0.001, 0.56]];
 const vec2s = (pts: number[][]) => pts.map(([r, y]) => new THREE.Vector2(r, y));
@@ -496,9 +692,9 @@ interface Eye {
   group: THREE.Group; gaze: THREE.Group; lid: THREE.Mesh; lower: THREE.Mesh; brow: THREE.Mesh; browY: number; side: number;
 }
 
-// Resting eyelid angles. The upper lid sits a little low and the lower lid a
-// little high, which turns round eyeballs into almond-shaped eyes.
-const LID_OPEN = -0.78, LID_SHUT = 1.42, LOWER_LID = -2.15;
+// Fully closed eyelid angle. The resting angles come from each character's body: a low upper
+// lid and a high lower lid make almond eyes, wider lids make round ones.
+const LID_SHUT = 1.42;
 
 export class Character {
   readonly group = new THREE.Group();
@@ -515,6 +711,9 @@ export class Character {
   private chains: Chain[] = [];
   private chainRoot = new THREE.Group();
   private hair: HairClumps | null = null;
+  private lidOpen = -0.78; private lowerLid = -2.15;
+  /** The rooster's lower beak, which opens with the mouth. */
+  private beakLow: THREE.Object3D | null = null;
   private static readonly MOUTH_N = 16;
 
   constructor(look: Look) {
@@ -546,25 +745,57 @@ export class Character {
 
   // ------------------------------------------------------------------ build
   private build() {
-    const L = this.look, V = L.outfit === 'voyager';
+    const L = this.look, B = BODIES[L.body] ?? BODIES.voyager;
+    Object.assign(P, B.p);
+    const sp = B.species, b = B.bulk, hs = B.hips, prof = B.profile;
+    const bird = sp === 'bird', pig = sp === 'pig';
+    const V = L.outfit === 'voyager';
+    // Every outfit except the two tunic ones leaves shoulders, arms and feet bare.
+    const bare = L.outfit !== 'dress' && L.outfit !== 'shorts';
     const skin = toon(L.skin), top = toon(L.topColor), bottom = toon(L.bottomColor, { side: THREE.DoubleSide });
     const accent = toon(L.accentColor), boot = toon(shade(L.accentColor, 0.92));
     const add = (name: string, o: THREE.Object3D) => { this.parts[name] = o; this.group.add(o); return o; };
     const seg = (rTop: number, rBot: number, mat: THREE.Material) =>
       new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, 1, 18, 1), mat);
     const ball = (r: number, mat: THREE.Material) => new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), mat);
+    const legMat = bird ? toon('#f0a531') : skin, hoofMat = toon('#5a3a32');
+    // The mighty islander's wrap outfit comes with his tattoos: bands on both upper arms,
+    // a row of small sea turtles on his right forearm, and a design over his left shoulder.
+    const inked = L.outfit === 'wrap';
 
     for (const s of ['L', 'R']) {
-      add('upperArm' + s, seg(0.05, 0.042, skin));
-      add('foreArm' + s, seg(0.041, 0.033, skin));
-      add('shoulder' + s, ball(V ? 0.056 : 0.074, V ? skin : top));
-      add('elbow' + s, ball(0.042, skin));
-      const hand = ball(0.05, skin); hand.geometry.scale(1, 1.25, 0.8); add('hand' + s, hand);
-      add('thigh' + s, seg(0.082, 0.056, skin));
-      add('shin' + s, seg(0.055, 0.037, skin));
-      add('knee' + s, ball(0.055, skin));
-      if (V) {
-        const foot = ball(0.047, skin); foot.geometry.scale(0.95, 0.62, 1.95); add('foot' + s, foot);
+      add('upperArm' + s, seg(0.05 * b, 0.042 * b, inked ? toon('#ffffff', { map: tattooTexture(L.skin, false) }) : skin));
+      add('foreArm' + s, seg(0.041 * b, 0.033 * b, inked && s === 'R' ? toon('#ffffff', { map: tattooTexture(L.skin, true) }) : skin));
+      add('shoulder' + s, ball((bare ? 0.056 : 0.074) * b, bare ? skin : top));
+      add('elbow' + s, ball(0.042 * b, skin));
+      if (pig) {
+        const h = ball(0.05 * b, hoofMat); h.geometry.scale(1, 0.85, 0.9); add('hand' + s, h);
+      } else if (bird) {
+        // Wing tips: a little fan of feathers instead of a hand.
+        const h = new THREE.Group();
+        for (const a of [-0.35, 0, 0.35]) {
+          const f = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.15, 8).translate(0, 0.06, 0), skin);
+          f.rotation.z = a; f.scale.z = 0.4; h.add(f);
+        }
+        add('hand' + s, h);
+      } else {
+        const hand = ball(0.05 * b, skin); hand.geometry.scale(1, 1.25, 0.8); add('hand' + s, hand);
+      }
+      add('thigh' + s, seg(0.082 * b, 0.056 * b, skin));
+      add('shin' + s, bird ? seg(0.018, 0.015, legMat) : seg(0.055 * b, 0.037 * b, skin));
+      add('knee' + s, ball(bird ? 0.024 : 0.055 * b, legMat));
+      if (bird) {
+        // Three toes forward and one back.
+        const foot = new THREE.Group();
+        for (const a of [-0.45, 0, 0.45, Math.PI]) {
+          const t = new THREE.Mesh(new THREE.ConeGeometry(0.014, a === Math.PI ? 0.07 : 0.12, 6).rotateX(Math.PI / 2).translate(0, 0, a === Math.PI ? 0.035 : 0.06), legMat);
+          t.rotation.y = a; t.position.z = -0.04; foot.add(t);
+        }
+        add('foot' + s, foot);
+      } else if (pig) {
+        const foot = ball(0.05 * b, hoofMat); foot.geometry.scale(1, 0.7, 1.25); add('foot' + s, foot);
+      } else if (bare) {
+        const foot = ball(0.047 * b, skin); foot.geometry.scale(0.95, 0.62, 1.95); add('foot' + s, foot);
       } else {
         add('sleeve' + s, seg(0.07, 0.063, top));
         add('cuff' + s, seg(0.04, 0.04, accent));
@@ -572,23 +803,33 @@ export class Character {
         const foot = ball(0.07, boot); foot.geometry.scale(0.92, 0.72, 1.55); add('foot' + s, foot);
       }
       if (L.outfit === 'shorts') add('shortLeg' + s, seg(0.098, 0.088, bottom));
+      if (inked) {
+        // Woven armbands and wrist cuffs.
+        add('band' + s, seg(0.055 * b, 0.052 * b, accent));
+        add('cuff' + s, seg(0.044 * b, 0.044 * b, accent));
+      }
     }
-    add('neck', seg(0.043, 0.05, skin));
+    add('neck', seg(0.043 * b, 0.05 * b, bird ? top : skin));
 
     // Torso: a lathe shape, flattened front to back.
-    const torsoMesh = new THREE.Mesh(new THREE.LatheGeometry(vec2s(V ? FIGURE : TUNIC), 32), V ? skin : top);
+    const torsoMesh = new THREE.Mesh(new THREE.LatheGeometry(vec2s(bare ? prof : TUNIC), 32), bare ? skin : top);
     torsoMesh.scale.z = 0.72;
     this.torso.add(torsoMesh);
+    // A point on the torso surface (front, or back when `back`), for necklaces, spots and straps.
+    const onChest = (x: number, y: number, lift: number, back = false) => {
+      const r = slice(prof, y, y, 1, 1)[0].x, z = 0.72 * Math.sqrt(Math.max(0, r * r - x * x)) + lift;
+      return new THREE.Vector3(x, y, back ? -z : z);
+    };
+    if (L.body === 'mighty') {
+      // A big round belly.
+      const belly = ball(0.19, skin); belly.scale.set(1.02, 0.95, 0.95); belly.position.set(0, 0.17, 0.07);
+      this.torso.add(belly);
+    }
     if (V) {
       // Crop top over bare shoulders and midriff, and a pearl necklace with a shell pendant.
-      const band = new THREE.Mesh(new THREE.LatheGeometry(slice(FIGURE, 0.245, 0.43, 10, 1.05), 40, Math.PI),
+      const band = new THREE.Mesh(new THREE.LatheGeometry(slice(prof, 0.245, 0.43, 10, 1.05), 40, Math.PI),
         toon('#ffffff', { map: topTexture(L.topColor), alphaTest: 0.5, side: THREE.DoubleSide }));
       band.scale.z = 0.72;
-      // The necklace hangs in a U across the chest, sitting on the torso surface.
-      const onChest = (x: number, y: number, lift: number) => {
-        const r = slice(FIGURE, y, y, 1, 1)[0].x;
-        return new THREE.Vector3(x, y, 0.72 * Math.sqrt(Math.max(0, r * r - x * x)) + lift);
-      };
       const cordPts: THREE.Vector3[] = [];
       for (let i = 0; i <= 16; i++) { const t = i / 8 - 1; cordPts.push(onChest(t * 0.1, 0.468 + 0.07 * t * t, 0.006)); }
       const silver = toon('#dfe4e8');
@@ -615,6 +856,62 @@ export class Character {
       pendant.add(back, face, rim, wave, bail);
       pendant.position.copy(onChest(0, 0.425, 0.012)); pendant.rotation.x = -0.32;
       this.torso.add(band, cord, pendant);
+    } else if (L.outfit === 'wrap') {
+      // Necklace of cream shells and wooden beads.
+      const cordPts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 16; i++) { const t = i / 8 - 1; cordPts.push(onChest(t * 0.12, 0.47 + 0.07 * t * t, 0.008)); }
+      const cord = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cordPts), 32, 0.004, 5, false), toon('#6b4a2e'));
+      const shellMat = toon('#f3e7cf'), bead = toon('#7a4b2a');
+      for (let i = -7; i <= 7; i += 2) {
+        const isShell = Math.abs(i) % 4 === 1;
+        const m = new THREE.Mesh(new THREE.SphereGeometry(isShell ? 0.017 : 0.011, 12, 8), isShell ? shellMat : bead);
+        if (isShell) m.scale.set(1, 1.35, 0.55);
+        m.position.copy(cordPts[8 + i]); if (isShell) m.position.y -= 0.012; cord.add(m);
+      }
+      // Shoulder tattoo over his left shoulder and upper chest.
+      const tat = new THREE.Mesh(new THREE.LatheGeometry(slice(prof, 0.36, 0.53, 8, 1.012), 24, 0.15, 2.0),
+        toon('#ffffff', { map: chestTattooTexture(), transparent: true, alphaTest: 0.35, side: THREE.DoubleSide }));
+      tat.scale.z = 0.72;
+      this.torso.add(cord, tat);
+    } else if (L.outfit === 'sundress') {
+      const dress = new THREE.Mesh(new THREE.LatheGeometry(slice(prof, 0.02, 0.44, 12, 1.06), 40, Math.PI),
+        toon('#ffffff', { map: printTexture(L.topColor), side: THREE.DoubleSide }));
+      dress.scale.z = 0.72;
+      // Thin straps from the front of the bodice over each shoulder to the back.
+      const strapMat = toon(L.topColor);
+      for (const sx of [-1, 1]) {
+        const pts = [onChest(sx * 0.07, 0.43, 0.004), new THREE.Vector3(sx * 0.085, 0.535, 0), onChest(sx * 0.07, 0.43, 0.004, true)];
+        this.torso.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.007, 5, false), strapMat));
+      }
+      this.torso.add(dress);
+    } else if (L.outfit === 'gown') {
+      const bodice = new THREE.Mesh(new THREE.LatheGeometry(slice(prof, 0.0, 0.455, 12, 1.05), 40, Math.PI),
+        toon('#ffffff', { map: gownTexture(L.topColor, L.accentColor), side: THREE.DoubleSide }));
+      bodice.scale.z = 0.72;
+      // A slim gold collar at the base of the neck.
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.008, 6, 28), toon(L.accentColor));
+      collar.rotation.x = Math.PI / 2 + 0.25; collar.position.set(0, 0.535, 0.005);
+      // The cape hangs from the shoulders down the back, almost to the ground.
+      const capePts = vec2s([[0.17, 0.53], [0.22, 0.38], [0.26, 0.1], [0.3, -0.25], [0.34, -0.6], [0.37, -0.92]]);
+      const cape = new THREE.Mesh(new THREE.LatheGeometry(capePts, 30, Math.PI * 0.5 + 0.12, Math.PI - 0.24),
+        toon('#ffffff', { map: capeTexture(L.topColor, L.accentColor), side: THREE.DoubleSide }));
+      cape.scale.z = 0.8;
+      this.torso.add(bodice, collar, cape);
+    } else if (L.outfit === 'natural') {
+      if (bird) {
+        // Golden neck feathers over the shoulders and upper breast.
+        const hackles = new THREE.Mesh(new THREE.LatheGeometry(slice(prof, 0.26, 0.56, 10, 1.08), 36),
+          toon('#ffffff', { map: featherTexture(L.topColor), alphaTest: 0.5, side: THREE.DoubleSide }));
+        hackles.scale.z = 0.72;
+        this.torso.add(hackles);
+      } else if (pig) {
+        // A few soft spots on the belly, side and back.
+        const spot = toon(L.topColor);
+        for (const [x, y, r, back] of [[0.07, 0.16, 0.05, 0], [-0.09, 0.3, 0.035, 0], [0.1, 0.34, 0.03, 1], [-0.06, 0.12, 0.055, 1]] as [number, number, number, number][]) {
+          const m = ball(r, spot); m.scale.set(1, 0.8, 0.25);
+          m.position.copy(onChest(x, y, 0.0, !!back)); m.lookAt(m.position.clone().multiplyScalar(2)); this.torso.add(m);
+        }
+      }
     } else {
       const belt = new THREE.Mesh(new THREE.TorusGeometry(0.158, 0.022, 8, 28), accent);
       belt.rotation.x = Math.PI / 2; belt.position.y = 0.1; belt.scale.y = 0.72;
@@ -626,9 +923,13 @@ export class Character {
     }
     this.group.add(this.torso);
 
-    // Hips: pelvis plus a skirt (layered for the voyager outfit) or shorts.
-    const pelvis = ball(0.15, V ? toon('#d6b47c') : bottom); pelvis.scale.set(1.08, 0.78, 0.8); pelvis.position.y = 0.01;
+    // Hips: pelvis plus a skirt, or a tail for the animals.
+    const clothHips = L.outfit === 'wrap' || L.outfit === 'sundress' || L.outfit === 'gown';
+    const pelvis = ball(0.15 * hs, V ? toon('#d6b47c') : clothHips ? bottom : bare ? skin : bottom);
+    pelvis.scale.set(1.08, 0.78, 0.8); pelvis.position.y = 0.01;
     this.hips.add(pelvis);
+    const lathe = (pts: number[][], mat: THREE.Material) =>
+      new THREE.Mesh(new THREE.LatheGeometry(vec2s(pts.map(([r, y]) => [r * hs, y])), 40, Math.PI), mat);
     if (V) {
       const sk = new THREE.Group();
       const grassPts = vec2s([[0.162, 0.11], [0.19, 0.02], [0.222, -0.12], [0.254, -0.3], [0.272, -0.45]]);
@@ -649,6 +950,32 @@ export class Character {
         sk.add(tail);
       }
       this.parts.skirt = sk; this.group.add(sk);
+    } else if (L.outfit === 'wrap') {
+      const sk = new THREE.Group();
+      const wrap = lathe([[0.165, 0.11], [0.19, 0.03], [0.205, -0.12], [0.215, -0.3], [0.22, -0.4]],
+        toon('#ffffff', { map: lavaTexture(L.bottomColor, '#ffffff'), side: THREE.DoubleSide }));
+      wrap.scale.z = 0.9;
+      // Rope belt tied at the front, with two hanging ends.
+      const belt = new THREE.Mesh(new THREE.TorusGeometry(0.2 * hs, 0.018, 8, 40), accent);
+      belt.rotation.x = Math.PI / 2; belt.position.y = 0.07; belt.scale.y = 0.9;
+      const knot = ball(0.035, accent); knot.position.set(0, 0.07, 0.185 * hs);
+      sk.add(wrap, belt, knot);
+      for (const dx of [-0.02, 0.02]) {
+        const end = new THREE.Mesh(new THREE.CapsuleGeometry(0.013, 0.12, 4, 8), accent);
+        end.position.set(dx, -0.02, 0.19 * hs); end.rotation.z = dx * 4; sk.add(end);
+      }
+      this.parts.skirt = sk; this.group.add(sk);
+    } else if (L.outfit === 'sundress') {
+      const sk = new THREE.Group();
+      sk.add(lathe([[0.15, 0.07], [0.17, 0.0], [0.22, -0.1], [0.27, -0.19]], toon('#ffffff', { map: printTexture(L.topColor), side: THREE.DoubleSide })));
+      sk.children[0].scale.z = 0.85;
+      this.parts.skirt = sk; this.group.add(sk);
+    } else if (L.outfit === 'gown') {
+      const sk = new THREE.Group();
+      const skirt = lathe([[0.155, 0.08], [0.18, 0.0], [0.21, -0.2], [0.25, -0.48], [0.3, -0.72]],
+        toon('#ffffff', { map: gownTexture(L.topColor, L.accentColor), side: THREE.DoubleSide }));
+      skirt.scale.z = 0.85; sk.add(skirt);
+      this.parts.skirt = sk; this.group.add(sk);
     } else if (L.outfit === 'dress') {
       const pts = [[0.15, 0.1], [0.19, 0.02], [0.26, -0.13], [0.33, -0.27], [0.345, -0.3]].map(([r, y]) => new THREE.Vector2(r, y));
       const skirt = new THREE.Mesh(new THREE.LatheGeometry(pts, 32), bottom);
@@ -658,9 +985,29 @@ export class Character {
       const sk = new THREE.Group(); sk.add(skirt, hem);
       this.parts.skirt = sk; this.group.add(sk);
     }
+    if (bird) {
+      // A tall fan of tail feathers in two colours, rising up and back.
+      const tail = new THREE.Group();
+      for (let i = 0; i < 7; i++) {
+        const pivot = new THREE.Group(), a = -0.75 + i * 0.25;
+        const f = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), toon(i % 2 ? L.bottomColor : L.accentColor));
+        f.scale.set(0.065, 0.4 - Math.abs(a) * 0.1, 0.02); f.position.y = 0.36;
+        pivot.add(f); pivot.rotation.set(-0.85, 0, a); tail.add(pivot);
+      }
+      tail.position.set(0, 0.1, -0.16 * hs);
+      this.hips.add(tail);
+    } else if (pig) {
+      // A curly tail.
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 24; i++) { const t = i / 24, a = t * Math.PI * 3.2; pts.push(new THREE.Vector3(Math.cos(a) * 0.025, 0.02 + Math.sin(a) * 0.025, -t * 0.08)); }
+      const tail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.009, 6, false), skin);
+      tail.position.set(0, 0.04, -0.16 * hs);
+      this.hips.add(tail);
+    }
     this.group.add(this.hips);
 
-    if (L.prop === 'oar') add('oar', this.buildOar());
+    if (L.prop !== 'none') add('prop', L.prop === 'spear' ? this.buildSpear() : L.prop === 'lantern' ? this.buildLantern() : this.buildOar());
+    if (L.companion === 'owl') add('owl', this.buildOwl());
 
     this.buildHead(skin);
     this.group.add(this.head, this.chainRoot);
@@ -688,6 +1035,66 @@ export class Character {
     return oar;
   }
 
+  /** A tall fishing spear with a carved bone tip and woven bindings. Its origin is the grip. */
+  private buildSpear() {
+    const g = new THREE.Group(), len = 2.0, grip = 0.38;
+    const wood = toon('#6e4426'), bind = toon('#c9a26a'), bone = toon('#efe2c4');
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, len, 12), wood);
+    shaft.position.y = len * (0.5 - grip);
+    g.add(shaft);
+    for (const y of [0.06, 0.4, 0.44, 0.48, 1.12, 1.16]) {
+      const r = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.027, 0.03, 12), bind);
+      r.position.y = y; g.add(r);
+    }
+    // Leaf-shaped bone tip with a small barb on each side.
+    const tipY = len * (1 - grip);
+    const blade = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), bone);
+    blade.scale.set(0.035, 0.13, 0.013); blade.position.y = tipY + 0.1; g.add(blade);
+    for (const sx of [-1, 1]) {
+      const barb = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.05, 6), bone);
+      barb.position.set(sx * 0.03, tipY + 0.03, 0); barb.rotation.z = sx * 2.4; g.add(barb);
+    }
+    return g;
+  }
+
+  /** A small glowing star lantern on a short chain. Its origin is the hand holding the chain. */
+  private buildLantern() {
+    const g = new THREE.Group(), gold = toon('#e9b949');
+    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.12, 6), gold);
+    chain.position.y = -0.06; g.add(chain);
+    const sh = new THREE.Shape();
+    for (let i = 0; i < 16; i++) {
+      const r = i % 2 ? 0.026 : 0.06, a = (i / 16) * Math.PI * 2 + Math.PI / 2;
+      if (i === 0) sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); else sh.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    const star = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.025, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.01, bevelSegments: 1 }),
+      new THREE.MeshBasicMaterial({ color: '#ffe58a' }));
+    star.geometry.translate(0, 0, -0.0125); star.position.y = -0.19; g.add(star);
+    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12),
+      new THREE.MeshBasicMaterial({ color: '#ffd76a', transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }));
+    glow.position.y = -0.19; g.add(glow);
+    return g;
+  }
+
+  /** A small round golden owl that rides on her shoulder. */
+  private buildOwl() {
+    const g = new THREE.Group(), gold = toon('#d6a13f'), cream = toon('#f4e6c6');
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), gold); body.scale.set(1, 1.15, 0.95); g.add(body);
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 10), cream); belly.position.set(0, -0.01, 0.022); belly.scale.set(1, 1.2, 0.7); g.add(belly);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.042, 16, 12), gold); head.position.y = 0.068; g.add(head);
+    for (const sx of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.015, 12, 8), new THREE.MeshBasicMaterial({ color: '#f2a628' }));
+      eye.position.set(sx * 0.017, 0.072, 0.036); g.add(eye);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.007, 8, 6), new THREE.MeshBasicMaterial({ color: '#1d130e' }));
+      pupil.position.set(sx * 0.017, 0.072, 0.049); g.add(pupil);
+      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.011, 0.028, 6), gold);
+      tuft.position.set(sx * 0.026, 0.108, 0); tuft.rotation.z = -sx * 0.4; g.add(tuft);
+    }
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.018, 6), toon('#b87a2a'));
+    beak.rotation.x = Math.PI; beak.position.set(0, 0.058, 0.045); g.add(beak);
+    return g;
+  }
+
   private buildHead(skin: THREE.Material) {
     const L = this.look, R = P.headR;
     // Hair gets real (non-toon) shading so the strand texture and a soft sheen show.
@@ -697,17 +1104,53 @@ export class Character {
     const scalpMat = hairMat.clone();
     scalpMat.map = scalpTexture();
     const head = this.head;
+    const B = BODIES[L.body] ?? BODIES.voyager, E = B.eye, sp = B.species;
+    this.lidOpen = E.open; this.lowerLid = E.lower; this.beakLow = null;
     head.add(new THREE.Mesh(new THREE.SphereGeometry(R, 40, 28), skin));
-    for (const s of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.17 * R, 14, 10), skin);
-      ear.scale.set(0.5, 1, 0.8); ear.position.set(s * R * 0.98, -0.1 * R, 0); head.add(ear);
+    if (sp === 'human') {
+      for (const s of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.17 * R, 14, 10), skin);
+        ear.scale.set(0.5, 1, 0.8); ear.position.set(s * R * 0.98, -0.1 * R, 0); head.add(ear);
+      }
+      // Nose: a soft tip and a faint bridge, sized per character.
+      const noseMat = toon(shade(L.skin, 0.96)), n = B.nose;
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.09 * R * n, 16, 12), noseMat);
+      tip.scale.set(1.35, 0.85, 0.8); tip.position.set(0, -0.3 * R, 0.95 * R); head.add(tip);
+      const bridge = new THREE.Mesh(new THREE.CapsuleGeometry(0.04 * R * n, 0.2 * R, 4, 8), noseMat);
+      bridge.scale.z = 0.6; bridge.position.set(0, -0.16 * R, 0.965 * R); bridge.rotation.x = -0.3; head.add(bridge);
+    } else if (sp === 'bird') {
+      // Beak: a fixed upper half and a lower half that opens with the mouth.
+      const beakMat = toon('#f7b52b');
+      const upper = new THREE.Mesh(new THREE.ConeGeometry(0.22 * R, 0.55 * R, 14).rotateX(Math.PI / 2), beakMat);
+      upper.scale.y = 0.65; upper.position.set(0, -0.2 * R, 1.16 * R); head.add(upper);
+      const pivot = new THREE.Group(); pivot.position.set(0, -0.3 * R, 0.92 * R);
+      const lower = new THREE.Mesh(new THREE.ConeGeometry(0.15 * R, 0.38 * R, 14).rotateX(Math.PI / 2), beakMat);
+      lower.scale.y = 0.55; lower.position.z = 0.17 * R; pivot.add(lower); head.add(pivot);
+      this.beakLow = pivot;
+      // Comb along the top of the head, and a wattle under the beak.
+      const red = toon('#e2342d');
+      for (const [z, h, r] of [[0.5, 1.05, 0.28], [0.22, 1.28, 0.36], [-0.1, 1.32, 0.38], [-0.4, 1.2, 0.33], [-0.62, 1.0, 0.26]]) {
+        const lobe = new THREE.Mesh(new THREE.SphereGeometry(r * R, 16, 12), red);
+        lobe.scale.set(0.45, 1, 0.85); lobe.position.set(0, h * R, z * R); head.add(lobe);
+      }
+      for (const sx of [-1, 1]) {
+        const w = new THREE.Mesh(new THREE.SphereGeometry(0.16 * R, 12, 8), red);
+        w.scale.set(0.6, 1.45, 0.6); w.position.set(sx * 0.08 * R, -0.58 * R, 0.86 * R); head.add(w);
+      }
+    } else {
+      // Snout with two nostrils, and perky pointed ears.
+      const snoutMat = toon(mix(L.skin, '#ff8fa3', 0.3));
+      const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.26 * R, 0.27 * R, 0.2 * R, 28).rotateX(Math.PI / 2), snoutMat);
+      snout.position.set(0, -0.24 * R, 0.97 * R); head.add(snout);
+      for (const sx of [-1, 1]) {
+        const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.06 * R, 10, 8), toon('#8a3d4c'));
+        nostril.scale.set(0.6, 1, 0.3); nostril.position.set(sx * 0.09 * R, -0.24 * R, 1.07 * R); head.add(nostril);
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.36 * R, 0.72 * R, 16), skin);
+        ear.scale.z = 0.32; ear.position.set(sx * 0.66 * R, 0.92 * R, -0.05 * R); ear.rotation.z = -sx * 0.5; head.add(ear);
+        const inner = new THREE.Mesh(new THREE.ConeGeometry(0.23 * R, 0.5 * R, 16), toon('#ff9fb0'));
+        inner.scale.z = 0.2; inner.position.set(sx * 0.65 * R, 0.88 * R, 0.04 * R); inner.rotation.z = -sx * 0.5; head.add(inner);
+      }
     }
-    // Nose: a soft tip with two small wings.
-    const noseMat = toon(shade(L.skin, 0.96));
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.09 * R, 16, 12), noseMat);
-    tip.scale.set(1.35, 0.85, 0.8); tip.position.set(0, -0.3 * R, 0.95 * R); head.add(tip);
-    const bridge = new THREE.Mesh(new THREE.CapsuleGeometry(0.04 * R, 0.2 * R, 4, 8), noseMat);
-    bridge.scale.z = 0.6; bridge.position.set(0, -0.16 * R, 0.965 * R); bridge.rotation.x = -0.3; head.add(bridge);
 
     // Blush, shaped to the curve of the face.
     const onSphere = (g: THREE.BufferGeometry, cx: number, cy: number, rad: number) => {
@@ -723,8 +1166,8 @@ export class Character {
       head.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#e0606a', transparent: true, opacity: 0.11, depthWrite: false })));
     }
 
-    // Eyes: round eyeballs, shaped into almonds by an upper and a lower lid.
-    const re = 0.2 * R, ex = 0.4 * R, ey = -0.03 * R;
+    // Eyes: round eyeballs, shaped by an upper and a lower lid (almond or round, per character).
+    const re = E.re * R, ex = E.ex * R, ey = -0.03 * R;
     const ez = Math.sqrt((0.9 * R) ** 2 - ex * ex - ey * ey);
     const cap = (rad: number, ang: number, color: string | number) => {
       const g = new THREE.SphereGeometry(rad, 24, 8, 0, Math.PI * 2, 0, ang);
@@ -737,7 +1180,7 @@ export class Character {
       const group = new THREE.Group();
       group.position.set(s * ex, ey, ez);
       group.rotation.y = s * 0.3;
-      group.scale.set(1.2, 1, 0.82);
+      group.scale.set(E.sx, 1, 0.82);
       group.add(new THREE.Mesh(new THREE.SphereGeometry(re, 24, 16), new THREE.MeshBasicMaterial({ color: '#fbf8f4' })));
       const gaze = new THREE.Group();
       gaze.scale.x = 1 / 1.1;
@@ -756,14 +1199,16 @@ export class Character {
       const lashG = new THREE.TorusGeometry(re * 1.07, re * 0.12, 6, 24, Math.PI);
       lashG.rotateX(Math.PI / 2);
       lid.add(new THREE.Mesh(lashG, liner));
-      // A small flick of eyeliner at the outer corner.
-      const wing = new THREE.Mesh(new THREE.ConeGeometry(re * 0.13, re * 0.5, 6), liner);
-      wing.position.set(s * re * 1.18, re * 0.02, re * 0.12); wing.rotation.z = -s * 1.25; wing.rotation.x = -0.6;
-      lid.add(wing);
-      lid.rotation.x = LID_OPEN;
+      if (E.wing) {
+        // A small flick of eyeliner at the outer corner.
+        const wing = new THREE.Mesh(new THREE.ConeGeometry(re * 0.13, re * 0.5, 6), liner);
+        wing.position.set(s * re * 1.18, re * 0.02, re * 0.12); wing.rotation.z = -s * 1.25; wing.rotation.x = -0.6;
+        lid.add(wing);
+      }
+      lid.rotation.x = this.lidOpen;
       group.add(lid);
       const lower = new THREE.Mesh(lidG(), skin);
-      lower.rotation.x = LOWER_LID;
+      lower.rotation.x = this.lowerLid;
       group.add(lower);
       head.add(group);
 
@@ -774,7 +1219,8 @@ export class Character {
         const t = i / 8 * 2 - 1, x = bx + s * t * 0.22 * R, y = browY + (0.06 * (1 - t * t) - 0.035 * Math.max(0, t)) * R;
         bpts.push(new THREE.Vector3(x - bx, y - browY, Math.sqrt(Math.max(0, (R * 1.01) ** 2 - x * x - y * y)) - bz));
       }
-      const brow = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bpts), 16, 0.032 * R, 6, false), browMat);
+      const brow = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bpts), 16, 0.032 * R * Math.max(B.brow, 0.1), 6, false), browMat);
+      brow.visible = B.brow > 0;
       brow.scale.y = 1.25;
       brow.position.set(bx, browY, bz);
       head.add(brow);
@@ -800,12 +1246,20 @@ export class Character {
     mg.setIndex(idx);
     this.mouth = new THREE.Mesh(mg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     this.mouth.frustumCulled = false;
+    this.mouth.visible = sp !== 'bird';   // the rooster talks with his beak
     head.add(this.mouth);
 
     // Hair cap, shared by every style.
-    const capG = new THREE.SphereGeometry(R * 1.07, 36, 20, 0, Math.PI * 2, 0, 1.6);
-    capG.rotateX(-0.6);
-    head.add(new THREE.Mesh(capG, scalpMat));
+    if (L.hairStyle !== 'none') {
+      const capG = new THREE.SphereGeometry(R * 1.07, 36, 20, 0, Math.PI * 2, 0, 1.6);
+      capG.rotateX(-0.6);
+      head.add(new THREE.Mesh(capG, scalpMat));
+    }
+    // Curls: little round bumps of hair, used by the curly styles and the beard.
+    const curl = (x: number, y: number, z: number, r: number, mat: THREE.Material = hairMat) => {
+      const c = new THREE.Mesh(new THREE.SphereGeometry(r * R, 12, 9), mat);
+      c.position.set(x, y, z).multiplyScalar(R); head.add(c); return c;
+    };
 
     const chain = (ax: number, ay: number, az: number, n: number, r0: number, r1: number, spacing: number, stiffness = 0, mat: THREE.Material = hairMat, wave = 0, beads = true) => {
       const c: Chain = { anchor: new THREE.Vector3(ax, ay, az).multiplyScalar(R), pts: [], prev: [], meshes: [], radii: [], spacing: spacing * R, stiffness, init: false };
@@ -869,6 +1323,44 @@ export class Character {
         accR = 1.28;
         break;
       }
+      case 'topknot': {
+        // Close curly hair hugging the head, gathered into a curly bun on top tied with a cord.
+        const hug = new THREE.Mesh(new THREE.SphereGeometry(R, 36, 24), scalpMat);
+        hug.scale.set(1.04, 1.0, 1.02); hug.position.set(0, 0.06 * R, -0.12 * R); head.add(hug);
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2, rr = i % 3 === 0 ? 0.08 : 0.16;
+          curl(Math.cos(a) * rr, 1.1 + Math.sin(a * 2) * 0.05 + (i % 3 === 0 ? 0.14 : 0), -0.26 + Math.sin(a) * rr, 0.2);
+        }
+        const tieCord = new THREE.Mesh(new THREE.TorusGeometry(0.19 * R, 0.045 * R, 8, 20), tie);
+        tieCord.position.set(0, 0.97 * R, -0.24 * R); tieCord.rotation.x = Math.PI / 2 - 0.35; head.add(tieCord);
+        accR = 1.2;
+        break;
+      }
+      case 'mop': {
+        // A round, bouncy mop of curls around the top, sides and back, with a few on the forehead.
+        const mop = new THREE.Mesh(new THREE.SphereGeometry(R, 32, 24), hairMat);
+        mop.scale.set(1.14, 1.08, 1.1); mop.position.set(0, 0.12 * R, -0.12 * R); head.add(mop);
+        let seed = 31;
+        const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+        for (let i = 0; i < 64; i++) {
+          const az = rnd() * Math.PI * 2, el = Math.asin(rnd() * 1.7 - 0.7);
+          const d = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+          if (d.z > 0.35 && d.y < 0.55) continue;   // keep the face clear
+          curl(d.x * 1.14, 0.12 + d.y * 1.08, -0.12 + d.z * 1.1, 0.15 + rnd() * 0.07);
+        }
+        for (const x of [-0.45, -0.22, 0.02, 0.26, 0.48]) curl(x, 0.66 + Math.abs(x) * -0.12, Math.sqrt(Math.max(0, 1 - x * x - 0.42)) * 0.98, 0.15);
+        accR = 1.32;
+        break;
+      }
+      case 'sleek': {
+        // Smooth hair pulled back into a low ponytail that hangs down her back.
+        const back = new THREE.Mesh(new THREE.SphereGeometry(R, 32, 24), scalpMat);
+        back.scale.set(1.03, 1.04, 1.02); back.position.set(0, 0.06 * R, -0.1 * R); head.add(back);
+        const c = chain(0, -0.42, -0.98, 10, 0.22, 0.1, 0.32, 0, hairMat);
+        c.meshes[0].material = toon(shade(L.hairColor, 0.7));
+        accR = 1.2;
+        break;
+      }
       case 'puffs':
         fringe([[-0.75, 0.5, 1.2, 0.62, 0.5], [-0.2, 0.62, 1.5, 0.62, 0.5], [0.5, 0.55, 1.35, 0.62, 0.5]]);
         for (const s of [-1, 1]) {
@@ -905,6 +1397,33 @@ export class Character {
         g.rotateX(-0.95);
         const bob = new THREE.Mesh(g, hairMat); bob.scale.set(1.04, 1, 1); bob.position.y = -0.04 * R; head.add(bob);
         break;
+      }
+    }
+
+    // A short curly beard along the jaw, kept clear of the mouth, with sideburns up to the ears.
+    if (L.beard === 'curly') {
+      for (let i = 0; i <= 14; i++) {
+        const a = -1.35 + (i * 2.7) / 14;
+        curl(Math.sin(a) * 0.86, -0.52 - 0.33 * Math.cos(a), Math.cos(a) * 0.8, 0.15);
+        if (Math.abs(a) < 1.0) curl(Math.sin(a) * 0.72, -0.66 - 0.28 * Math.cos(a), Math.cos(a) * 0.66, 0.15);
+      }
+      for (const sx of [-1, 1]) { curl(sx * 0.92, -0.32, 0.22, 0.13); curl(sx * 0.95, -0.1, 0.12, 0.11); }
+    }
+
+    // A crown of little white flowers with a few leaves.
+    if (L.accessory === 'crown') {
+      const petal = toon('#fffaf0'), middle = toon('#ffd35a'), leaf = toon('#4f9a52');
+      for (let i = 0; i < 11; i++) {
+        const t = -Math.PI + (i + 0.5) * (Math.PI * 2 / 11);
+        const pos = new THREE.Vector3(Math.sin(t) * 0.86, 0.78 + Math.cos(t) * 0.12, Math.cos(t) * 0.86 - 0.12).multiplyScalar(R);
+        const fl = new THREE.Group();
+        for (let k = 0; k < 5; k++) {
+          const pm = new THREE.Mesh(new THREE.SphereGeometry(0.09 * R, 10, 8), petal);
+          const a = (k / 5) * Math.PI * 2; pm.position.set(Math.cos(a) * 0.1 * R, Math.sin(a) * 0.1 * R, 0); pm.scale.z = 0.45; fl.add(pm);
+        }
+        const mid = new THREE.Mesh(new THREE.SphereGeometry(0.05 * R, 8, 6), middle); mid.position.z = 0.025 * R; fl.add(mid);
+        if (i % 2) { const lf = new THREE.Mesh(new THREE.SphereGeometry(0.08 * R, 8, 6), leaf); lf.scale.set(0.5, 1.4, 0.3); lf.position.set(0.15 * R, 0, -0.02 * R); fl.add(lf); }
+        fl.position.copy(pos); fl.lookAt(pos.clone().multiplyScalar(2)); head.add(fl);
       }
     }
 
@@ -977,6 +1496,7 @@ export class Character {
       parts['elbow' + s].position.copy(el); parts['elbow' + s].scale.setScalar(k);
       const a = new THREE.Vector3().lerpVectors(el, wr, 0.86), b = new THREE.Vector3().lerpVectors(el, wr, 0.98);
       placeSeg(parts['cuff' + s], a, b, k);
+      placeSeg(parts['band' + s], tB.lerpVectors(sh, el, 0.4), tC.lerpVectors(sh, el, 0.52), k);
       const h = parts['hand' + s];
       h.position.lerpVectors(wr, hd, 0.6);
       tA.subVectors(hd, wr);
@@ -986,13 +1506,22 @@ export class Character {
     arm('L', p.shL, p.elbowL, p.wristL, p.handL);
     arm('R', p.shR, p.elbowR, p.wristR, p.handR);
 
-    // The oar stays mostly upright in her right hand, leaning a little with the forearm.
-    if (parts.oar) {
-      const lean = new THREE.Vector3().subVectors(p.wristR, p.elbowR).normalize();
-      const dir = new THREE.Vector3().copy(Y).lerp(lean, 0.18).normalize();
-      frame(parts.oar.quaternion, X, dir);
-      parts.oar.position.copy(parts.handR.position);
-      parts.oar.scale.setScalar(k);
+    // Props in the right hand: the oar and spear stay mostly upright, leaning a little with the
+    // forearm; the lantern hangs straight down from its chain.
+    if (parts.prop) {
+      if (this.look.prop === 'lantern') parts.prop.quaternion.identity();
+      else {
+        const lean = new THREE.Vector3().subVectors(p.wristR, p.elbowR).normalize();
+        frame(parts.prop.quaternion, X, new THREE.Vector3().copy(Y).lerp(lean, 0.18).normalize());
+      }
+      parts.prop.position.copy(parts.handR.position);
+      parts.prop.scale.setScalar(k);
+    }
+    // The owl perches on her left shoulder, facing the way she faces.
+    if (parts.owl) {
+      parts.owl.position.copy(p.shL).addScaledVector(up, 0.055 * k).add(tD.subVectors(p.shL, p.shC).multiplyScalar(0.1));
+      parts.owl.quaternion.copy(this.torso.quaternion);
+      parts.owl.scale.setScalar(k);
     }
 
     // legs
@@ -1040,8 +1569,8 @@ export class Character {
       const blink = THREE.MathUtils.clamp(isLeft ? f.blinkL : f.blinkR, 0, 1);
       // A big smile squints the eyes a little.
       const squint = Math.max(0, f.smile - 0.45) * 0.35;
-      e.lid.rotation.x = THREE.MathUtils.lerp(LID_OPEN, LID_SHUT, Math.max(blink, squint));
-      e.lower.rotation.x = LOWER_LID - squint * 0.9;
+      e.lid.rotation.x = THREE.MathUtils.lerp(this.lidOpen, LID_SHUT, Math.max(blink, squint));
+      e.lower.rotation.x = this.lowerLid - squint * 0.9;
       e.gaze.rotation.y = THREE.MathUtils.clamp(f.gazeX, -1, 1) * 0.42;
       e.gaze.rotation.x = -THREE.MathUtils.clamp(f.gazeY, -1, 1) * 0.3;
       const up = isLeft ? f.browUpL : f.browUpR, down = isLeft ? f.browDownL : f.browDownR;
@@ -1051,6 +1580,7 @@ export class Character {
 
     const N = Character.MOUTH_N, vPer = (N + 1) * 2, pos = this.mouthPos;
     const open = THREE.MathUtils.clamp((f.jawOpen - 0.04) * 1.35, 0, 1);
+    if (this.beakLow) this.beakLow.rotation.x = open * 0.55;
     const smile = THREE.MathUtils.clamp(f.smile * 1.3, -0.6, 1);
     const pucker = THREE.MathUtils.clamp(f.pucker, 0, 1);
     const w = 0.27 * R * (1 + 0.35 * Math.max(smile, 0) - 0.45 * pucker) * (1 - 0.15 * open);

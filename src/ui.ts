@@ -1,5 +1,5 @@
 // Dress-up and scene pickers.
-import { PALETTE, DEFAULT_LOOK, type Look } from './character';
+import { PALETTE, DEFAULT_LOOK, CHARACTERS, type Look } from './character';
 import { SCENES, type SceneName } from './scenes';
 import { EFFECTS, type EffectId } from './effects';
 
@@ -12,10 +12,13 @@ export function loadLook(): Look {
 const save = (l: Look) => { try { localStorage.setItem(KEY, JSON.stringify(l)); } catch { /* private window */ } };
 
 const CHOICES = {
-  hairStyle: [['waves', 'Long waves'], ['cards', 'Realistic waves'], ['puffs', 'Puffs'], ['long', 'Long'], ['ponytail', 'Ponytail'], ['braids', 'Braids'], ['bob', 'Bob']],
-  outfit: [['voyager', 'Island voyager'], ['shorts', 'Tunic and shorts'], ['dress', 'Dress']],
-  accessory: [['none', 'None'], ['flower', 'Flower'], ['starfish', 'Starfish'], ['bow', 'Bow']],
-  prop: [['oar', 'Oar'], ['none', 'Nothing']],
+  hairStyle: [['waves', 'Long waves'], ['cards', 'Realistic waves'], ['topknot', 'Curly top knot'], ['mop', 'Curly mop'], ['sleek', 'Sleek ponytail'], ['puffs', 'Puffs'], ['long', 'Long'], ['ponytail', 'Ponytail'], ['braids', 'Braids'], ['bob', 'Bob'], ['none', 'None']],
+  outfit: [['voyager', 'Island voyager'], ['wrap', 'Wrap and tattoos'], ['sundress', 'Sundress'], ['gown', 'Starry gown and cape'],
+    ['natural', 'Just fur or feathers'], ['shorts', 'Tunic and shorts'], ['dress', 'Dress']],
+  accessory: [['none', 'None'], ['flower', 'Flower'], ['crown', 'Flower crown'], ['starfish', 'Starfish'], ['bow', 'Bow']],
+  prop: [['oar', 'Oar'], ['spear', 'Fishing spear'], ['lantern', 'Star lantern'], ['none', 'Nothing']],
+  beard: [['none', 'None'], ['curly', 'Curly beard']],
+  companion: [['none', 'None'], ['owl', 'Owl']],
 } as const;
 
 export function buildDressPanel(el: HTMLElement, look: Look, onChange: (l: Look) => void) {
@@ -34,6 +37,15 @@ export function buildDressPanel(el: HTMLElement, look: Look, onChange: (l: Look)
       commit();
     };
     head.appendChild(rnd); el.appendChild(head);
+
+    // Ready-made characters: one tap swaps the whole look.
+    const ch = document.createElement('h3'); ch.textContent = 'Character'; el.appendChild(ch);
+    const cd = document.createElement('div'); cd.className = 'opts'; el.appendChild(cd);
+    for (const c of CHARACTERS) {
+      const b = document.createElement('button'); b.className = 'opt' + (look.body === c.id ? ' on' : ''); b.textContent = c.label;
+      b.onclick = () => { Object.assign(look, c.look); commit(); };
+      cd.appendChild(b);
+    }
 
     const section = (title: string) => {
       const h = document.createElement('h3'); h.textContent = title; el.appendChild(h);
@@ -66,6 +78,8 @@ export function buildDressPanel(el: HTMLElement, look: Look, onChange: (l: Look)
     options('Hair clip', 'accessory');
     swatches('Sash, belt and clip color', 'accentColor', PALETTE.cloth);
     options('Carry', 'prop');
+    options('Beard', 'beard');
+    options('Companion', 'companion');
   };
   const commit = () => { const top = el.scrollTop; save(look); onChange(look); render(); el.scrollTop = top; };
   render();

@@ -169,8 +169,10 @@ export class Rig {
     p.shC.set(this.rootX + sway, hipY + P.torso + breathe, 0);
     p.shL.copy(p.shC).add(a.set(P.shoulderHalf, 0, 0)); p.shR.copy(p.shC).add(a.set(-P.shoulderHalf, 0, 0));
     const swing = Math.sin(time * 1.3 + 1) * 0.05;
-    p.elbowL.copy(p.shL).add(a.set(0.08 + swing, -P.upperArm, 0.02)); p.elbowR.copy(p.shR).add(a.set(-0.08 + swing, -P.upperArm, 0.02));
-    p.wristL.copy(p.elbowL).add(a.set(0.04, -P.foreArm, 0.05)); p.wristR.copy(p.elbowR).add(a.set(-0.04, -P.foreArm, 0.05));
+    // Arms hang a little away from the body, more for wide characters.
+    const spread = P.shoulderHalf * 0.47;
+    p.elbowL.copy(p.shL).add(a.set(spread + swing, -P.upperArm, 0.02)); p.elbowR.copy(p.shR).add(a.set(-spread + swing, -P.upperArm, 0.02));
+    p.wristL.copy(p.elbowL).add(a.set(spread * 0.5, -P.foreArm, 0.05)); p.wristR.copy(p.elbowR).add(a.set(-spread * 0.5, -P.foreArm, 0.05));
     p.handL.copy(p.wristL).add(a.set(0, -P.hand, 0.02)); p.handR.copy(p.wristR).add(a.set(0, -P.hand, 0.02));
     p.kneeL.set(this.rootX + P.hipHalf + 0.01, P.ankleH + P.lowerLeg, 0.01); p.kneeR.set(this.rootX - P.hipHalf - 0.01, P.ankleH + P.lowerLeg, 0.01);
     p.ankleL.set(this.rootX + P.hipHalf + 0.02, P.ankleH, 0); p.ankleR.set(this.rootX - P.hipHalf - 0.02, P.ankleH, 0);
