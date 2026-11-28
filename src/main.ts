@@ -177,6 +177,8 @@ document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => (b.on
 document.querySelectorAll<HTMLButtonElement>('[data-frame]').forEach((b) => (b.onclick = () => setFraming(b.dataset.frame as Framing)));
 
 buildDressPanel($('panel-dress'), look, (l) => { character.setLook(l); resize(); });
+character.onBodyChange = () => resize();
+character.onLoadError = (msg) => toast(msg);
 const renderScenePanel = buildScenePanel($('panel-scene'), () => backdrop.name, setScene);
 
 $('btnPhoto').onclick = () => { capture.photo(); const f = $('flash'); f.classList.remove('go-flash'); void f.offsetWidth; f.classList.add('go-flash'); };

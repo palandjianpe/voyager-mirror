@@ -3,12 +3,13 @@
 // free-standing puppet and as a costume stretched over a real person.
 import * as THREE from 'three';
 import type { FaceState } from './tracker';
+import { RiggedModel } from './rigged';
 
 export type HairStyle = 'waves' | 'cards' | 'topknot' | 'mop' | 'sleek' | 'puffs' | 'long' | 'ponytail' | 'braids' | 'bob' | 'none';
 export type Outfit = 'voyager' | 'wrap' | 'sundress' | 'gown' | 'natural' | 'dress' | 'shorts';
 export type Accessory = 'none' | 'flower' | 'crown' | 'starfish' | 'bow';
 export type Prop = 'oar' | 'spear' | 'lantern' | 'none';
-export type Body = 'voyager' | 'mighty' | 'little' | 'star' | 'rooster' | 'piglet';
+export type Body = 'voyager' | 'mighty' | 'little' | 'star' | 'rooster' | 'piglet' | 'realistic';
 
 export interface Look {
   body: Body; skin: string; hairStyle: HairStyle; hairColor: string; eyeColor: string;
@@ -38,6 +39,9 @@ export const CHARACTERS: { id: Body; label: string; look: Look }[] = [
   { id: 'rooster', label: 'Rooster pal', look: {
     body: 'rooster', skin: '#fff8ea', hairStyle: 'none', hairColor: '#21150f', eyeColor: '#2a1a10', outfit: 'natural',
     topColor: '#f0b23c', bottomColor: '#1d8f8a', accessory: 'none', accentColor: '#2f62c4', prop: 'none', beard: 'none', companion: 'none' } },
+  // A realistic 3D model (made with Meshy from photo-style reference images of an original young woman).
+  { id: 'realistic', label: 'Realistic islander', look: {
+    ...DEFAULT_LOOK, body: 'realistic', hairStyle: 'none', outfit: 'natural', accessory: 'none', prop: 'none' } },
   { id: 'piglet', label: 'Piglet pal', look: {
     body: 'piglet', skin: '#f9b3a6', hairStyle: 'none', hairColor: '#7a4638', eyeColor: '#5a2f1c', outfit: 'natural',
     topColor: '#cf9379', bottomColor: '#f9b3a6', accessory: 'none', accentColor: '#ff7a59', prop: 'none', beard: 'none', companion: 'none' } },
@@ -92,6 +96,9 @@ interface BodySpec {
   brow: number; nose: number;
 }
 const BODIES: Record<Body, BodySpec> = {
+  realistic: { p: { headR: 0.11, torso: 0.5, neck: 0.08, shoulderHalf: 0.19, hipHalf: 0.09, upperArm: 0.28, foreArm: 0.25, hand: 0.08,
+    upperLeg: 0.42, lowerLeg: 0.4, foot: 0.2, ankleH: 0.07 }, bulk: 1, hips: 1, profile: FIGURE, species: 'human',
+    eye: { re: 0.2, ex: 0.4, open: -0.78, lower: -2.15, sx: 1.2, wing: true }, brow: 1, nose: 1 },
   voyager: { p: { ...P }, bulk: 1, hips: 1, profile: FIGURE, species: 'human',
     eye: { re: 0.2, ex: 0.4, open: -0.78, lower: -2.15, sx: 1.2, wing: true }, brow: 1, nose: 1 },
   mighty: { p: { headR: 0.245, torso: 0.6, neck: 0.03, shoulderHalf: 0.33, hipHalf: 0.16, upperArm: 0.27, foreArm: 0.24, hand: 0.12,
@@ -1033,6 +1040,12 @@ export class Character {
   private chains: Chain[] = [];
   private chainRoot = new THREE.Group();
   private hair: HairClumps | null = null;
+  /** The realistic character: a rigged model loaded from a file instead of built from shapes. */
+  private rigged: RiggedModel | null = null;
+  /** Called when the body's measurements change after loading (so the camera can re-frame). */
+  onBodyChange: (() => void) | null = null;
+  /** Called when a model fails to load. */
+  onLoadError: ((msg: string) => void) | null = null;
   private lidOpen = -0.78; private lowerLid = -2.15;
   /** The rooster's lower beak, which opens with the mouth. */
   private beakLow: THREE.Object3D | null = null;
@@ -1065,13 +1078,25 @@ export class Character {
     });
     this.group.clear(); this.head = new THREE.Group(); this.torso = new THREE.Group();
     this.hips = new THREE.Group(); this.chainRoot = new THREE.Group();
-    this.parts = {}; this.eyes = []; this.chains = []; this.hair = null;
+    this.parts = {}; this.eyes = []; this.chains = []; this.hair = null; this.rigged = null;
   }
 
   // ------------------------------------------------------------------ build
   private build() {
     const L = this.look, B = BODIES[L.body] ?? BODIES.voyager;
     Object.assign(P, B.p);
+    if (L.body === 'realistic') {
+      // Load the rigged model; once it arrives, measure it so the rig and camera match its body.
+      const model = new RiggedModel(`${import.meta.env.BASE_URL}characters/islander-rigged.glb`,
+        `${import.meta.env.BASE_URL}characters/islander-face.json`, (m) => {
+        if (this.rigged !== model) return;          // the look changed while it was loading
+        if (m.size) Object.assign(P, m.size);
+        this.onBodyChange?.();
+      }, () => this.onLoadError?.('The realistic character could not be loaded.'));
+      this.rigged = model;
+      this.group.add(model.group);
+      return;
+    }
     const sp = B.species, b = B.bulk, hs = B.hips, prof = B.profile;
     const bird = sp === 'bird', pig = sp === 'pig';
     const V = L.outfit === 'voyager';
@@ -2169,6 +2194,7 @@ export class Character {
 
   // ------------------------------------------------------------------ pose
   apply(p: Pose, face: FaceState, dt: number) {
+    if (this.rigged) { this.rigged.apply(p, face); return; }
     const k = p.k, parts = this.parts;
     const spine = tA.subVectors(p.shC, p.hipC);
     const torsoLen = Math.max(spine.length(), 1e-3);
