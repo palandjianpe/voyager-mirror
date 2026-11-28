@@ -64,8 +64,9 @@ export const P = {
 // Torso silhouettes as (radius, height) pairs from the hips up, in torso units (0.52 tall).
 const FIGURE = [[0.001, -0.03], [0.13, -0.02], [0.152, 0.03], [0.14, 0.12], [0.127, 0.2], [0.14, 0.29], [0.166, 0.37],
   [0.176, 0.43], [0.18, 0.475], [0.15, 0.52], [0.08, 0.548], [0.001, 0.555]];
-const BARREL = [[0.001, -0.03], [0.15, -0.02], [0.18, 0.05], [0.19, 0.15], [0.19, 0.27], [0.2, 0.37], [0.2, 0.45],
-  [0.17, 0.51], [0.1, 0.55], [0.001, 0.56]];
+// The mighty islander: a wide round middle, a broad chest and sloping shoulders that run straight into the head.
+const BARREL = [[0.001, -0.03], [0.15, -0.025], [0.178, 0.03], [0.19, 0.1], [0.192, 0.18], [0.187, 0.26], [0.181, 0.33],
+  [0.182, 0.4], [0.181, 0.45], [0.174, 0.49], [0.152, 0.525], [0.11, 0.556], [0.06, 0.582], [0.001, 0.592]];
 const TODDLER = [[0.001, -0.03], [0.13, -0.02], [0.16, 0.06], [0.175, 0.17], [0.17, 0.3], [0.16, 0.4], [0.13, 0.48],
   [0.07, 0.53], [0.001, 0.54]];
 const BIRD = [[0.001, -0.08], [0.17, -0.07], [0.26, 0.04], [0.29, 0.17], [0.27, 0.31], [0.21, 0.43], [0.14, 0.5],
@@ -87,9 +88,9 @@ interface BodySpec {
 const BODIES: Record<Body, BodySpec> = {
   voyager: { p: { ...P }, bulk: 1, hips: 1, profile: FIGURE, species: 'human',
     eye: { re: 0.2, ex: 0.4, open: -0.78, lower: -2.15, sx: 1.2, wing: true }, brow: 1, nose: 1 },
-  mighty: { p: { headR: 0.25, torso: 0.56, neck: 0.05, shoulderHalf: 0.27, hipHalf: 0.14, upperArm: 0.3, foreArm: 0.28, hand: 0.12,
-    upperLeg: 0.37, lowerLeg: 0.33, foot: 0.21, ankleH: 0.07 }, bulk: 1.8, hips: 1.45, profile: BARREL, species: 'human',
-    eye: { re: 0.17, ex: 0.4, open: -0.72, lower: -2.2, sx: 1.25, wing: false }, brow: 1.6, nose: 1.45 },
+  mighty: { p: { headR: 0.245, torso: 0.6, neck: 0.03, shoulderHalf: 0.33, hipHalf: 0.16, upperArm: 0.27, foreArm: 0.24, hand: 0.12,
+    upperLeg: 0.34, lowerLeg: 0.31, foot: 0.2, ankleH: 0.07 }, bulk: 1.8, hips: 1.45, profile: BARREL, species: 'human',
+    eye: { re: 0.18, ex: 0.4, open: -0.9, lower: -2.35, sx: 1.1, wing: false }, brow: 1.3, nose: 1.6 },
   little: { p: { headR: 0.27, torso: 0.3, neck: 0.025, shoulderHalf: 0.125, hipHalf: 0.08, upperArm: 0.15, foreArm: 0.13, hand: 0.075,
     upperLeg: 0.17, lowerLeg: 0.15, foot: 0.12, ankleH: 0.05 }, bulk: 0.95, hips: 0.8, profile: TODDLER, species: 'human',
     eye: { re: 0.26, ex: 0.42, open: -1.05, lower: -2.5, sx: 1.0, wing: false }, brow: 0.85, nose: 0.8 },
@@ -235,15 +236,43 @@ function skirtTexture(base: string, motif: string) {
 function lavaTexture(base: string, motif: string) {
   return canvasTex(512, 512, 3, false, (g) => {
     g.fillStyle = base; g.fillRect(0, 0, 512, 512);
-    g.strokeStyle = motif; g.fillStyle = motif; g.lineWidth = 12; g.lineJoin = 'miter';
-    const zig = (y: number, h: number) => { g.beginPath(); for (let x = -32; x <= 544; x += 64) { g.lineTo(x, y + h); g.lineTo(x + 32, y - h); } g.stroke(); };
-    zig(190, 22); zig(430, 22);
-    for (let x = 32; x < 512; x += 85.3) {
-      g.lineWidth = 9; g.beginPath(); g.moveTo(x, 270); g.lineTo(x + 34, 312); g.lineTo(x, 354); g.lineTo(x - 34, 312); g.closePath(); g.stroke();
-      g.beginPath(); g.moveTo(x, 296); g.lineTo(x + 13, 312); g.lineTo(x, 328); g.lineTo(x - 13, 312); g.closePath(); g.fill();
+    // A little woven shading, darker towards the folds at the top.
+    const sh = g.createLinearGradient(0, 0, 0, 512);
+    sh.addColorStop(0, 'rgba(0,0,40,0.22)'); sh.addColorStop(0.3, 'rgba(0,0,40,0)'); sh.addColorStop(1, 'rgba(0,0,40,0.1)');
+    g.fillStyle = sh; g.fillRect(0, 0, 512, 512);
+    g.strokeStyle = motif; g.fillStyle = motif; g.lineJoin = 'miter'; g.lineCap = 'butt';
+    const zig = (y: number, h: number) => { g.lineWidth = 13; g.beginPath(); for (let x = -32; x <= 544; x += 64) { g.lineTo(x, y + h); g.lineTo(x + 32, y - h); } g.stroke(); };
+    zig(232, 20); zig(462, 20);
+    // A row of diamonds, each with a solid middle, and a pair of dots between neighbours.
+    const step = 512 / 3;
+    for (let i = 0; i < 3; i++) {
+      const x = step * (i + 0.5), y = 348;
+      g.lineWidth = 10; g.beginPath(); g.moveTo(x, y - 54); g.lineTo(x + 38, y); g.lineTo(x, y + 54); g.lineTo(x - 38, y); g.closePath(); g.stroke();
+      g.beginPath(); g.moveTo(x, y - 20); g.lineTo(x + 14, y); g.lineTo(x, y + 20); g.lineTo(x - 14, y); g.closePath(); g.fill();
+      for (const dy of [-20, 20]) { g.beginPath(); g.ellipse(step * i, y + dy, 7, 9, 0, 0, Math.PI * 2); g.fill(); }
     }
-    g.fillRect(0, 488, 512, 10);
   });
+}
+
+/** Twisted rope: diagonal strands in rows, for the belt, armbands, cuffs and bindings. */
+function ropeTexture(color: string, rows: number, repeatX: number) {
+  const t = canvasTex(64, 64, repeatX, true, (g) => {
+    g.fillStyle = shade(color, 0.62); g.fillRect(0, 0, 64, 64);
+    const h = 64 / rows;
+    for (let r = 0; r < rows; r++) {
+      const y = r * h, dir = r % 2 ? -1 : 1;
+      g.save(); g.beginPath(); g.rect(0, y + 1, 64, h - 2); g.clip();
+      for (let x = -32; x < 96; x += 16) {
+        g.fillStyle = color; g.beginPath();
+        g.moveTo(x, y + h); g.lineTo(x + 10, y + h); g.lineTo(x + 10 + dir * h * 0.8, y); g.lineTo(x + dir * h * 0.8, y); g.closePath(); g.fill();
+        g.fillStyle = mix(color, '#fff2d0', 0.35); g.beginPath();
+        g.moveTo(x + 3, y + h * 0.75); g.lineTo(x + 6, y + h * 0.75); g.lineTo(x + 6 + dir * h * 0.4, y + h * 0.25); g.lineTo(x + 3 + dir * h * 0.4, y + h * 0.25); g.closePath(); g.fill();
+      }
+      g.restore();
+    }
+  });
+  t.wrapT = THREE.RepeatWrapping;
+  return t;
 }
 
 /** Sundress print: little white five-petal flowers. */
@@ -311,52 +340,123 @@ function featherTexture(color: string) {
 }
 
 /**
- * Geometric tattoo band for an arm: solid border lines with rows of chevrons, waves and dots
- * between them. `turtle` adds a row of small geometric sea turtles. Canvas top is the shoulder end.
+ * Skin with a geometric tattoo for a limb. `band`: a bold zigzag band and a dotted line under the
+ * armband. `shoulder`: the same, plus rings above it. `cap`: rings for the round of the shoulder.
+ * `turtle`: one small sea turtle on the forearm. Canvas top is the shoulder end.
  */
-function tattooTexture(skin: string, turtle: boolean) {
+function tattooTexture(skin: string, kind: 'band' | 'shoulder' | 'turtle' | 'cap') {
   const ink = '#1d130e';
   return canvasTex(256, 256, 1, true, (g) => {
     g.fillStyle = skin; g.fillRect(0, 0, 256, 256);
-    g.fillStyle = ink; g.strokeStyle = ink;
-    if (turtle) {
-      g.fillRect(0, 150, 256, 7); g.fillRect(0, 214, 256, 7);
-      for (let x = 32; x < 256; x += 64) {
-        const y = 185;
-        g.beginPath(); g.ellipse(x, y, 13, 16, 0, 0, Math.PI * 2); g.fill();
-        g.fillStyle = skin; g.beginPath(); g.moveTo(x, y - 10); g.lineTo(x + 7, y); g.lineTo(x, y + 10); g.lineTo(x - 7, y); g.closePath(); g.fill();
+    g.fillStyle = ink; g.strokeStyle = ink; g.lineJoin = 'miter';
+    // A solid band with a zigzag of bare skin running through it.
+    const zigBand = (y: number, h: number, n: number) => {
+      g.fillStyle = ink; g.fillRect(0, y, 256, h);
+      g.strokeStyle = skin; g.lineWidth = h * 0.2; g.beginPath();
+      const w = 256 / n;
+      for (let i = -1; i <= n; i++) { g.lineTo(i * w, y + h * 0.74); g.lineTo((i + 0.5) * w, y + h * 0.26); }
+      g.stroke(); g.strokeStyle = ink;
+    };
+    const dots = (y: number, r: number, n: number) => { for (let i = 0; i < n; i++) { g.beginPath(); g.ellipse((i + 0.5) * 256 / n, y, r * 0.8, r, 0, 0, Math.PI * 2); g.fill(); } };
+    const teeth = (y: number, h: number, n: number) => {
+      const w = 256 / n; g.beginPath();
+      for (let i = 0; i < n; i++) { g.moveTo(i * w, y); g.lineTo((i + 0.5) * w, y + h); g.lineTo((i + 1) * w, y); }
+      g.fill();
+    };
+    if (kind === 'turtle') {
+      // One geometric sea turtle on the front of the forearm, seen from above.
+      const x = 232, y = 122;
+      for (const ox of [0, -256]) {
+        g.save(); g.translate(x + ox, y); g.scale(0.78, 1);
         g.fillStyle = ink;
-        for (const [dx, dy] of [[-15, -9], [15, -9], [-13, 11], [13, 11]]) { g.beginPath(); g.ellipse(x + dx, y + dy, 6, 3.5, Math.atan2(dy, dx), 0, Math.PI * 2); g.fill(); }
-        g.beginPath(); g.arc(x, y - 21, 5, 0, Math.PI * 2); g.fill();
+        for (const [dx, dy, rx, ry, rot] of [[-40, -30, 26, 10, 0.75], [40, -30, 26, 10, -0.75], [-32, 36, 15, 8, -0.7], [32, 36, 15, 8, 0.7]]) {
+          g.beginPath(); g.ellipse(dx, dy, rx, ry, rot, 0, Math.PI * 2); g.fill();
+        }
+        g.beginPath(); g.ellipse(0, -52, 12, 15, 0, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.moveTo(-6, 44); g.lineTo(0, 62); g.lineTo(6, 44); g.fill();
+        g.beginPath(); g.ellipse(0, 0, 36, 44, 0, 0, Math.PI * 2); g.fill();
+        // Shell pattern: a diamond in the middle with lines out to the rim.
+        g.strokeStyle = skin; g.lineWidth = 4.5;
+        g.beginPath(); g.ellipse(0, 0, 28, 36, 0, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.moveTo(0, -20); g.lineTo(13, 0); g.lineTo(0, 20); g.lineTo(-13, 0); g.closePath(); g.stroke();
+        g.beginPath();
+        for (const [ax, ay, bx, by] of [[0, -20, 0, -36], [0, 20, 0, 36], [13, 0, 28, 0], [-13, 0, -28, 0], [7, -10, 19, -27], [-7, -10, -19, -27], [7, 10, 19, 27], [-7, 10, -19, 27]]) { g.moveTo(ax, ay); g.lineTo(bx, by); }
+        g.stroke();
+        g.restore();
       }
       return;
     }
-    g.fillRect(0, 62, 256, 9); g.fillRect(0, 186, 256, 9);
-    g.lineWidth = 7; g.lineJoin = 'miter';
-    g.beginPath(); for (let x = -16; x <= 272; x += 32) { g.lineTo(x, 104); g.lineTo(x + 16, 84); } g.stroke();
-    g.lineWidth = 5;
-    for (let x = 0; x < 256; x += 32) { g.beginPath(); g.arc(x + 16, 140, 14, Math.PI, 0); g.stroke(); }
-    for (let x = 8; x < 256; x += 16) { g.beginPath(); g.arc(x, 168, 3.5, 0, Math.PI * 2); g.fill(); }
+    if (kind === 'cap') {
+      // The round of his left shoulder: rings that carry on from the chest design.
+      g.fillRect(0, 70, 256, 7); zigBand(92, 44, 10); dots(156, 6, 16); g.fillRect(0, 172, 256, 7); teeth(179, 22, 14);
+      return;
+    }
+    if (kind === 'shoulder') {
+      // The top of his left arm carries on the shoulder design down to the armband.
+      g.fillRect(0, 0, 256, 8); teeth(8, 22, 12); dots(48, 6, 14); g.fillRect(0, 62, 256, 7); zigBand(74, 22, 10);
+    }
+    // Below the woven armband (which covers the middle): a bold zigzag band and a dotted line.
+    zigBand(140, 52, 7);
+    dots(214, 7.5, 13);
   });
 }
 
-/** The tattoo over one shoulder and the upper chest: bands of the same motifs on a see-through background. */
-function chestTattooTexture() {
-  const ink = '#1d130e';
-  return canvasTex(512, 256, 1, true, (g) => {
-    g.clearRect(0, 0, 512, 256);
-    g.fillStyle = ink; g.strokeStyle = ink;
-    g.fillRect(0, 30, 512, 10); g.fillRect(0, 210, 512, 10);
-    g.lineWidth = 9; g.lineJoin = 'miter';
-    g.beginPath(); for (let x = -20; x <= 532; x += 40) { g.lineTo(x, 90); g.lineTo(x + 20, 60); } g.stroke();
-    g.lineWidth = 7;
-    for (let x = 0; x < 512; x += 40) { g.beginPath(); g.arc(x + 20, 150, 18, Math.PI, 0); g.stroke(); }
-    for (let x = 10; x < 512; x += 20) { g.beginPath(); g.arc(x, 186, 4.5, 0, Math.PI * 2); g.fill(); }
-    // Soft fade at the left and right ends, so the design tapers off around the shoulder.
-    g.globalCompositeOperation = 'destination-in';
-    const fade = g.createLinearGradient(0, 0, 512, 0);
-    fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(0.15, 'rgba(0,0,0,1)'); fade.addColorStop(0.85, 'rgba(0,0,0,1)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = fade; g.fillRect(0, 0, 512, 256);
+/**
+ * Skin for the mighty islander's torso with his tattoo painted on: rings of bands, zigzags, dots and
+ * teeth spreading from his left shoulder over the upper chest and shoulder blade. `prof` is the torso
+ * silhouette the texture is wrapped around, so the rings can be laid out in real distances.
+ */
+function chestTattooTexture(skin: string, prof: number[][], wide: number, tall: number) {
+  const ink = '#1d130e', W = 1024, H = 512, n = prof.length;
+  const at = (y: number) => {
+    let j = 1; while (j < n - 1 && prof[j][1] < y) j++;
+    const f = THREE.MathUtils.clamp((y - prof[j - 1][1]) / (prof[j][1] - prof[j - 1][1] || 1), 0, 1);
+    return { r: prof[j - 1][0] + (prof[j][0] - prof[j - 1][0]) * f, v: (j - 1 + f) / (n - 1) };
+  };
+  // A point `dx` towards the back and `dy` up from the left shoulder joint, measured over the skin.
+  const pt = (dx: number, dy: number): [number, number] => {
+    dx *= 1.15; dy *= 1.15;
+    const a = at(0.52 + dy / tall);
+    return [(0.25 + dx / (Math.max(a.r, 0.13) * wide * 6.283)) * W, (1 - a.v) * H];
+  };
+  return canvasTex(W, H, 1, true, (g) => {
+    g.fillStyle = skin; g.fillRect(0, 0, W, H);
+    for (const ox of [0, W]) {
+      g.save(); g.translate(ox, 0);
+      // Soft lines under the chest.
+      g.strokeStyle = shade(skin, 0.8); g.lineWidth = 5; g.lineCap = 'round';
+      for (const sx of [-1, 1]) {
+        g.beginPath();
+        for (let i = 0; i <= 12; i++) { const k = i / 12, a = at(0.4 - 0.03 * Math.sin(k * Math.PI)); g.lineTo(sx * (0.012 + 0.125 * k) * W, (1 - a.v) * H); }
+        g.stroke();
+      }
+      g.strokeStyle = ink; g.fillStyle = ink; g.lineJoin = 'miter'; g.lineCap = 'butt';
+      const A0 = -0.75, A1 = Math.PI + 0.55;
+      const ring = (rho: number, w: number, wob = 0, cnt = 0, color = ink) => {
+        g.strokeStyle = color; g.lineWidth = w; g.beginPath();
+        const steps = cnt ? cnt * 2 : 48;
+        for (let i = 0; i <= steps; i++) { const a = A0 + (A1 - A0) * i / steps, r = rho + (cnt ? (i % 2 ? wob : -wob) : 0); g.lineTo(...pt(r * Math.cos(a), -r * Math.sin(a))); }
+        g.stroke();
+      };
+      const dotRing = (rho: number, rad: number, cnt: number) => {
+        for (let i = 0; i <= cnt; i++) { const a = A0 + (A1 - A0) * i / cnt, [x, y] = pt(rho * Math.cos(a), -rho * Math.sin(a)); g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill(); }
+      };
+      ring(0.118, 22); ring(0.118, 4.5, 0.011, 13, skin);
+      ring(0.15, 5);
+      dotRing(0.169, 4.6, 26);
+      ring(0.188, 5);
+      ring(0.219, 26); ring(0.219, 5, 0.013, 20, skin);
+      ring(0.248, 5);
+      // Teeth pointing outwards along the rim.
+      g.beginPath();
+      const cnt = 26;
+      for (let i = 0; i < cnt; i++) {
+        const a0 = A0 + (A1 - A0) * i / cnt, a1 = A0 + (A1 - A0) * (i + 1) / cnt, am = (a0 + a1) / 2;
+        g.moveTo(...pt(0.25 * Math.cos(a0), -0.25 * Math.sin(a0))); g.lineTo(...pt(0.276 * Math.cos(am), -0.276 * Math.sin(am))); g.lineTo(...pt(0.25 * Math.cos(a1), -0.25 * Math.sin(a1)));
+      }
+      g.fill();
+      g.restore();
+    }
   });
 }
 
@@ -409,6 +509,20 @@ function slice(pts: number[][], y0: number, y1: number, n: number, puff: number)
     out.push(new THREE.Vector2((r0 + (r1 - r0) * ((y - a) / (b - a || 1))) * puff, y));
   }
   return out;
+}
+
+/**
+ * Many round blobs (curls, beads, shells, fingers) drawn as one instanced mesh.
+ * Each item is [x, y, z, sx, sy, sz, turn]; sy and sz default to sx, `turn` leans it sideways.
+ */
+function blobs(items: number[][], mat: THREE.Material, unit = 1, detail = 12) {
+  const m = new THREE.InstancedMesh(new THREE.SphereGeometry(1, detail, Math.max(6, Math.round(detail * 0.75))), mat, items.length);
+  const q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+  items.forEach(([x, y, z, sx, sy = sx, sz = sx, turn = 0], i) => {
+    m.setMatrixAt(i, tM.compose(v.set(x, y, z).multiplyScalar(unit), q.setFromEuler(e.set(0, 0, turn)), sc.set(sx, sy, sz).multiplyScalar(unit)));
+  });
+  m.frustumCulled = false;
+  return m;
 }
 
 /** Stretch a unit cylinder between two points. Its top radius sits at `a`. */
@@ -714,6 +828,9 @@ export class Character {
   private lidOpen = -0.78; private lowerLid = -2.15;
   /** The rooster's lower beak, which opens with the mouth. */
   private beakLow: THREE.Object3D | null = null;
+  /** The mighty islander's chin beard (drops with the jaw) and moustache halves (lift with a smile). */
+  private chinBeard: THREE.Object3D | null = null;
+  private mustache: THREE.Object3D[] = [];
   private static readonly MOUTH_N = 16;
 
   constructor(look: Look) {
@@ -762,10 +879,12 @@ export class Character {
     // The mighty islander's wrap outfit comes with his tattoos: bands on both upper arms,
     // a row of small sea turtles on his right forearm, and a design over his left shoulder.
     const inked = L.outfit === 'wrap';
+    const rope = inked ? toon('#ffffff', { map: ropeTexture(L.accentColor, 2, 5) }) : accent;
+    const cord = inked ? toon('#ffffff', { map: ropeTexture(L.accentColor, 1, 1) }) : accent;
 
     for (const s of ['L', 'R']) {
-      add('upperArm' + s, seg(0.05 * b, 0.042 * b, inked ? toon('#ffffff', { map: tattooTexture(L.skin, false) }) : skin));
-      add('foreArm' + s, seg(0.041 * b, 0.033 * b, inked && s === 'R' ? toon('#ffffff', { map: tattooTexture(L.skin, true) }) : skin));
+      add('upperArm' + s, seg(0.05 * b, 0.042 * b, inked ? toon('#ffffff', { map: tattooTexture(L.skin, s === 'L' ? 'shoulder' : 'band') }) : skin));
+      add('foreArm' + s, seg(0.041 * b, 0.033 * b, inked && s === 'R' ? toon('#ffffff', { map: tattooTexture(L.skin, 'turtle') }) : skin));
       add('shoulder' + s, ball((bare ? 0.056 : 0.074) * b, bare ? skin : top));
       add('elbow' + s, ball(0.042 * b, skin));
       if (pig) {
@@ -804,9 +923,21 @@ export class Character {
       }
       if (L.outfit === 'shorts') add('shortLeg' + s, seg(0.098, 0.088, bottom));
       if (inked) {
-        // Woven armbands and wrist cuffs.
-        add('band' + s, seg(0.055 * b, 0.052 * b, accent));
-        add('cuff' + s, seg(0.044 * b, 0.044 * b, accent));
+        // Woven rope armbands and wide wrist cuffs.
+        const band = seg(0.053 * b, 0.05 * b, rope); band.geometry.scale(1, 1.5, 1); add('band' + s, band);
+        const cuff = seg(0.041 * b, 0.037 * b, rope); cuff.geometry.scale(1, 2.3, 1).translate(0, 0.6, 0); add('cuff' + s, cuff);
+        // His left shoulder is tattooed all the way round.
+        if (s === 'L') (this.parts.shoulderL as THREE.Mesh).material = toon('#ffffff', { map: tattooTexture(L.skin, 'cap') });
+      }
+      if (L.body === 'mighty') {
+        // Big friendly hands with a thumb and fingers, and broad feet with toes.
+        const inner = s === 'L' ? -1 : 1, r = 0.05 * b;
+        const fingers = [-0.6, -0.2, 0.2, 0.6].map((x, i) => [x * r * inner, r * (1.0 - (i === 0 || i === 3 ? 0.13 : 0)), 0, r * 0.3, r * 0.5, r * 0.34]);
+        fingers.push([inner * r * 0.92, r * 0.12, r * 0.12, r * 0.3, r * 0.56, r * 0.34, inner * 0.5]);
+        this.parts['hand' + s].add(blobs(fingers, skin, 1, 10));
+        const foot = this.parts['foot' + s] as THREE.Mesh, fr = 0.047 * b;
+        foot.geometry.scale(1.18, 1.12, 0.92);
+        foot.add(blobs([0, 1, 2, 3, 4].map((i) => [inner * fr * (0.82 - i * 0.42), -fr * 0.2, fr * (1.72 - i * i * 0.035), fr * (i ? 0.25 : 0.33), fr * (i ? 0.25 : 0.3), fr * 0.34]), skin, 1, 10));
       }
     }
     add('neck', seg(0.043 * b, 0.05 * b, bird ? top : skin));
@@ -821,9 +952,10 @@ export class Character {
       return new THREE.Vector3(x, y, back ? -z : z);
     };
     if (L.body === 'mighty') {
-      // A big round belly.
-      const belly = ball(0.19, skin); belly.scale.set(1.02, 0.95, 0.95); belly.position.set(0, 0.17, 0.07);
-      this.torso.add(belly);
+      // A big round belly that sits forward of the chest, with a belly button.
+      const belly = ball(0.19, skin); belly.scale.set(0.95, 1.24, 0.87); belly.position.set(0, 0.18, 0.066);
+      const navel = ball(0.01, toon(shade(L.skin, 0.6))); navel.scale.set(0.9, 1.3, 0.5); navel.position.set(0, 0.085, 0.213);
+      this.torso.add(belly, navel);
     }
     if (V) {
       // Crop top over bare shoulders and midriff, and a pearl necklace with a shell pendant.
@@ -857,22 +989,28 @@ export class Character {
       pendant.position.copy(onChest(0, 0.425, 0.012)); pendant.rotation.x = -0.32;
       this.torso.add(band, cord, pendant);
     } else if (L.outfit === 'wrap') {
-      // Necklace of cream shells and wooden beads.
-      const cordPts: THREE.Vector3[] = [];
-      for (let i = 0; i <= 16; i++) { const t = i / 8 - 1; cordPts.push(onChest(t * 0.12, 0.47 + 0.07 * t * t, 0.008)); }
-      const cord = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cordPts), 32, 0.004, 5, false), toon('#6b4a2e'));
-      const shellMat = toon('#f3e7cf'), bead = toon('#7a4b2a');
-      for (let i = -7; i <= 7; i += 2) {
-        const isShell = Math.abs(i) % 4 === 1;
-        const m = new THREE.Mesh(new THREE.SphereGeometry(isShell ? 0.017 : 0.011, 12, 8), isShell ? shellMat : bead);
-        if (isShell) m.scale.set(1, 1.35, 0.55);
-        m.position.copy(cordPts[8 + i]); if (isShell) m.position.y -= 0.012; cord.add(m);
+      // The torso is stretched to the shoulders every frame; these undo that for round things on it.
+      const wx = P.shoulderHalf * 5.6, wy = P.torso / 0.52, wz = P.shoulderHalf * 5.5;
+      // Tattoo over his left shoulder, upper chest and shoulder blade, painted on the skin.
+      torsoMesh.material = toon('#ffffff', { map: chestTattooTexture(L.skin, prof, (wx + wz * 0.72) / 2, wy) });
+      // Necklace of big cream shells and wooden beads, low on the chest and round the back of the neck.
+      const U = (t: number, back = false) => onChest(0.128 * Math.sin(t * Math.PI / 2), back ? 0.52 + 0.03 * t * t : 0.41 + 0.14 * t * t, 0.012, back);
+      const loop: THREE.Vector3[] = [];
+      for (let i = -8; i < 8; i++) loop.push(U(i / 8));
+      for (let i = 8; i > -8; i--) loop.push(U(i / 8, true));
+      const string = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true), 64, 0.0035, 5, true), toon('#6b4a2e'));
+      const shells: number[][] = [], slits: number[][] = [], beads: number[][] = [];
+      for (let i = -3; i <= 3; i++) {
+        const t = i * 0.2, p = U(t), sz = 0.033 - Math.abs(i) * 0.0025, lean = -t * 0.75;
+        p.x += Math.sin(-lean) * sz * 0.9 / wx; p.y -= Math.cos(lean) * sz * 1.05 / wy; p.z += 0.008 / wz;
+        shells.push([p.x, p.y, p.z, sz * 0.72 / wx, sz * 1.1 / wy, sz * 0.5 / wz, lean]);
+        slits.push([p.x, p.y, p.z + sz * 0.43 / wz, sz * 0.1 / wx, sz * 0.8 / wy, sz * 0.14 / wz, lean]);
       }
-      // Shoulder tattoo over his left shoulder and upper chest.
-      const tat = new THREE.Mesh(new THREE.LatheGeometry(slice(prof, 0.36, 0.53, 8, 1.012), 24, 0.15, 2.0),
-        toon('#ffffff', { map: chestTattooTexture(), transparent: true, alphaTest: 0.35, side: THREE.DoubleSide }));
-      tat.scale.z = 0.72;
-      this.torso.add(cord, tat);
+      for (const a of [0.1, 0.3, 0.5, 0.69, 0.79, 0.89, 0.98]) for (const sg of [-1, 1]) {
+        const p = U(a * sg); beads.push([p.x, p.y, p.z + 0.004 / wz, 0.016 / wx, 0.016 / wy, 0.016 / wz]);
+      }
+      for (let i = -3; i <= 3; i++) { const p = U(i / 4.5, true); beads.push([p.x, p.y, p.z, 0.016 / wx, 0.016 / wy, 0.016 / wz]); }
+      this.torso.add(string, blobs(shells, toon('#f6ead2')), blobs(slits, toon('#a37f58'), 1, 8), blobs(beads, toon('#7a4526'), 1, 10));
     } else if (L.outfit === 'sundress') {
       const dress = new THREE.Mesh(new THREE.LatheGeometry(slice(prof, 0.02, 0.44, 12, 1.06), 40, Math.PI),
         toon('#ffffff', { map: printTexture(L.topColor), side: THREE.DoubleSide }));
@@ -951,18 +1089,35 @@ export class Character {
       }
       this.parts.skirt = sk; this.group.add(sk);
     } else if (L.outfit === 'wrap') {
-      const sk = new THREE.Group();
-      const wrap = lathe([[0.165, 0.11], [0.19, 0.03], [0.205, -0.12], [0.215, -0.3], [0.22, -0.4]],
+      // Knee-length wrap: wide all the way down, with an overlapping front panel.
+      const sk = new THREE.Group(), dz = 0.92;
+      const wrap = lathe([[0.232, 0.1], [0.236, 0.0], [0.242, -0.13], [0.248, -0.26], [0.254, -0.39]],
         toon('#ffffff', { map: lavaTexture(L.bottomColor, '#ffffff'), side: THREE.DoubleSide }));
-      wrap.scale.z = 0.9;
-      // Rope belt tied at the front, with two hanging ends.
-      const belt = new THREE.Mesh(new THREE.TorusGeometry(0.2 * hs, 0.018, 8, 40), accent);
-      belt.rotation.x = Math.PI / 2; belt.position.y = 0.07; belt.scale.y = 0.9;
-      const knot = ball(0.035, accent); knot.position.set(0, 0.07, 0.185 * hs);
-      sk.add(wrap, belt, knot);
-      for (const dx of [-0.02, 0.02]) {
-        const end = new THREE.Mesh(new THREE.CapsuleGeometry(0.013, 0.12, 4, 8), accent);
-        end.position.set(dx, -0.02, 0.19 * hs); end.rotation.z = dx * 4; sk.add(end);
+      wrap.scale.z = dz;
+      const front = 0.24 * hs * dz;
+      const fs = new THREE.Shape();
+      fs.moveTo(-0.085, -0.03); fs.lineTo(0.085, -0.03); fs.lineTo(0.08, -0.31); fs.lineTo(0, -0.365); fs.lineTo(-0.08, -0.31); fs.closePath();
+      const flap = new THREE.Mesh(new THREE.ShapeGeometry(fs), toon(shade(L.bottomColor, 0.8), { side: THREE.DoubleSide }));
+      flap.position.set(0, 0, front + 0.012); flap.rotation.x = -0.055;
+      // Rope belt that sags a little at the front under his belly, tied in a bow with two hanging ends.
+      const rx = 0.236 * hs + 0.014, rz = rx * dz, beltPts: THREE.Vector3[] = [];
+      const dip = (a: number) => 0.05 - 0.075 * Math.max(0, Math.cos(a)) ** 2;
+      for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2; beltPts.push(new THREE.Vector3(Math.sin(a) * rx, dip(a), Math.cos(a) * rz)); }
+      const beltMat = toon('#ffffff', { map: ropeTexture(L.accentColor, 1, 46) });
+      const belt = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(beltPts, true), 72, 0.023, 8, true), beltMat);
+      const ky = dip(0) - 0.012, kz = rz + 0.03;
+      const knot = ball(0.036, cord); knot.scale.set(1.15, 0.95, 0.8); knot.position.set(0, ky, kz);
+      // He carries his middle forward, so the wrap sits forward of the hips too.
+      const skIn = new THREE.Group(); skIn.position.z = 0.035; skIn.scale.z = 0.9; sk.add(skIn);
+      skIn.add(wrap, flap, belt, knot);
+      for (const sx of [-1, 1]) {
+        const bow = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.013, 6, 16), cord);
+        bow.scale.set(1.25, 0.8, 1); bow.position.set(sx * 0.058, ky - 0.018, kz - 0.006); bow.rotation.set(-0.2, 0, sx * 0.5);
+        const end = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.15, 4, 8), cord);
+        end.position.set(sx * 0.028, ky - 0.11, kz + 0.004); end.rotation.z = sx * 0.12;
+        const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.05, 8), accent);
+        tassel.position.set(sx * 0.04, ky - 0.215, kz + 0.004);
+        skIn.add(bow, end, tassel);
       }
       this.parts.skirt = sk; this.group.add(sk);
     } else if (L.outfit === 'sundress') {
@@ -1037,23 +1192,30 @@ export class Character {
 
   /** A tall fishing spear with a carved bone tip and woven bindings. Its origin is the grip. */
   private buildSpear() {
-    const g = new THREE.Group(), len = 2.0, grip = 0.38;
-    const wood = toon('#6e4426'), bind = toon('#c9a26a'), bone = toon('#efe2c4');
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, len, 12), wood);
+    const g = new THREE.Group(), len = 1.95, grip = 0.38;
+    const wood = toon('#6a3f22'), bone = toon('#f1e4c6'), bind = toon('#ffffff', { map: ropeTexture('#c9a26a', 3, 3) });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.026, len, 12), wood);
     shaft.position.y = len * (0.5 - grip);
     g.add(shaft);
-    for (const y of [0.06, 0.4, 0.44, 0.48, 1.12, 1.16]) {
-      const r = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.027, 0.03, 12), bind);
-      r.position.y = y; g.add(r);
-    }
-    // Leaf-shaped bone tip with a small barb on each side.
     const tipY = len * (1 - grip);
-    const blade = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), bone);
-    blade.scale.set(0.035, 0.13, 0.013); blade.position.y = tipY + 0.1; g.add(blade);
-    for (const sx of [-1, 1]) {
-      const barb = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.05, 6), bone);
-      barb.position.set(sx * 0.03, tipY + 0.03, 0); barb.rotation.z = sx * 2.4; g.add(barb);
+    // Woven bindings: a long one under the tip, a ring below it and one near the foot.
+    for (const [y, h, r] of [[tipY - 0.09, 0.16, 0.031], [tipY - 0.26, 0.045, 0.03], [-len * grip + 0.3, 0.09, 0.033]]) {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 14), bind);
+      b.position.y = y; g.add(b);
     }
+    // Carved bone tip: a long leaf point above two pairs of barbs, with a slot cut through it.
+    const half = [[0.017, 0], [0.02, 0.05], [0.046, 0.075], [0.027, 0.1], [0.05, 0.145], [0.03, 0.165], [0.037, 0.215], [0.024, 0.3], [0, 0.4]];
+    const sh = new THREE.Shape();
+    sh.moveTo(-0.017, 0);
+    for (const [x, y] of half) sh.lineTo(x, y);
+    for (const [x, y] of half.slice(0, -1).reverse()) sh.lineTo(-x, y);
+    const tipG = new THREE.ExtrudeGeometry(sh, { depth: 0.01, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.005, bevelSegments: 1 });
+    tipG.translate(0, 0, -0.005);
+    const tip = new THREE.Mesh(tipG, bone);
+    tip.position.y = tipY - 0.03;
+    const slot = new THREE.Mesh(new THREE.CapsuleGeometry(0.006, 0.07, 3, 6), toon('#b89a6c'));
+    slot.scale.z = 2; slot.position.y = tipY + 0.17;
+    g.add(tip, slot);
     return g;
   }
 
@@ -1231,6 +1393,8 @@ export class Character {
     const N = Character.MOUTH_N, vPer = (N + 1) * 2, S = 5;
     const pos = new Float32Array(vPer * S * 3), col = new Float32Array(vPer * S * 3), idx: number[] = [];
     const lip = new THREE.Color(L.skin).lerp(new THREE.Color('#b8404c'), 0.45).multiplyScalar(0.86);
+    // The mighty islander's lips are close to his skin colour, so his grin reads as a smile, not lipstick.
+    if (L.body === 'mighty') lip.set(L.skin).lerp(new THREE.Color('#7a2f2c'), 0.4).multiplyScalar(0.8);
     const cols = [new THREE.Color('#5e1a2a'), new THREE.Color('#e0707f'), new THREE.Color('#ffffff'), lip, lip.clone().multiplyScalar(1.1)];
     for (let s = 0; s < S; s++) {
       for (let i = 0; i < vPer; i++) cols[s].toArray(col, (s * vPer + i) * 3);
@@ -1324,15 +1488,30 @@ export class Character {
         break;
       }
       case 'topknot': {
-        // Close curly hair hugging the head, gathered into a curly bun on top tied with a cord.
-        const hug = new THREE.Mesh(new THREE.SphereGeometry(R, 36, 24), scalpMat);
-        hug.scale.set(1.04, 1.0, 1.02); hug.position.set(0, 0.06 * R, -0.12 * R); head.add(hug);
+        // Close curly hair hugging the head, gathered into a big curly bun on top tied with a cord.
+        const matte = toon(shade(L.hairColor, 0.72)), curls: number[][] = [];
+        const hug = new THREE.Mesh(new THREE.SphereGeometry(R * 1.085, 36, 20, 0, Math.PI * 2, 0, 1.6).rotateX(-0.6), matte);
+        head.add(hug);
+        // Along the hairline from temple to temple.
         for (let i = 0; i < 9; i++) {
-          const a = (i / 9) * Math.PI * 2, rr = i % 3 === 0 ? 0.08 : 0.16;
-          curl(Math.cos(a) * rr, 1.1 + Math.sin(a * 2) * 0.05 + (i % 3 === 0 ? 0.14 : 0), -0.26 + Math.sin(a) * rr, 0.2);
+          const th = (i / 8 * 2 - 1) * 1.12, c = Math.cos(th), sn = Math.sin(th);
+          curls.push([sn * 1.0, 0.56 * c + 0.1, 0.83 * c - 0.07, 0.17 + (i % 2) * 0.015]);
         }
-        const tieCord = new THREE.Mesh(new THREE.TorusGeometry(0.19 * R, 0.045 * R, 8, 20), tie);
-        tieCord.position.set(0, 0.97 * R, -0.24 * R); tieCord.rotation.x = Math.PI / 2 - 0.35; head.add(tieCord);
+        // Over the top, sides and back, down to the nape (but clear of the ears and face).
+        for (let i = 0; i < 30; i++) {
+          const cb = Math.cos(0.4) - (i + 0.5) / 30 * (Math.cos(0.4) - Math.cos(1.6)), sb = Math.sqrt(1 - cb * cb), az = i * 2.39996;
+          const x = Math.cos(az) * sb, y = 0.83 * cb - 0.56 * Math.sin(az) * sb, z = -0.56 * cb - 0.83 * Math.sin(az) * sb;
+          if (y < 0.22 && z > -0.3) continue;
+          curls.push([x * 0.96, y * 0.96 + 0.03, z * 0.96 - 0.06, 0.24 + 0.025 * Math.sin(i * 1.7)]);
+        }
+        // The bun.
+        curls.push([0, 1.32, -0.2, 0.3, 0.26, 0.3]);
+        for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; curls.push([Math.sin(a) * 0.25, 1.28 + 0.03 * Math.sin(a * 3), -0.2 + Math.cos(a) * 0.25, 0.17]); }
+        for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.6; curls.push([Math.sin(a) * 0.15, 1.47, -0.2 + Math.cos(a) * 0.15, 0.16]); }
+        curls.push([0, 1.56, -0.2, 0.14]);
+        head.add(blobs(curls, matte, R));
+        const tieCord = new THREE.Mesh(new THREE.TorusGeometry(0.27 * R, 0.055 * R, 8, 24), toon('#ffffff', { map: ropeTexture(L.accentColor, 1, 14) }));
+        tieCord.position.set(0, 1.07 * R, -0.19 * R); tieCord.rotation.x = Math.PI / 2 - 0.15; head.add(tieCord);
         accR = 1.2;
         break;
       }
@@ -1400,14 +1579,40 @@ export class Character {
       }
     }
 
-    // A short curly beard along the jaw, kept clear of the mouth, with sideburns up to the ears.
+    // A short curly beard: sideburns, cheeks and jaw, a chin that drops when the mouth opens, and a
+    // moustache that lifts with a smile. The mouth itself stays clear.
+    this.chinBeard = null; this.mustache = [];
     if (L.beard === 'curly') {
-      for (let i = 0; i <= 14; i++) {
-        const a = -1.35 + (i * 2.7) / 14;
-        curl(Math.sin(a) * 0.86, -0.52 - 0.33 * Math.cos(a), Math.cos(a) * 0.8, 0.15);
-        if (Math.abs(a) < 1.0) curl(Math.sin(a) * 0.72, -0.66 - 0.28 * Math.cos(a), Math.cos(a) * 0.66, 0.15);
+      const side: number[][] = [], chin: number[][] = [], matte = toon(shade(L.hairColor, 0.72));
+      for (const sx of [-1, 1]) {
+        side.push([sx * 0.93, 0.08, 0.3, 0.13], [sx * 0.95, -0.12, 0.27, 0.13], [sx * 0.92, -0.32, 0.26, 0.15],
+          [sx * 0.85, -0.5, 0.33, 0.16], [sx * 0.72, -0.64, 0.45, 0.16], [sx * 0.56, -0.72, 0.56, 0.15],
+          [sx * 0.9, -0.55, 0.12, 0.17], [sx * 0.8, -0.74, 0.3, 0.18], [sx * 0.62, -0.88, 0.42, 0.19], [sx * 0.4, -0.98, 0.5, 0.19]);
+        side.push([sx * 0.44, -0.62, 0.7, 0.1], [sx * 0.75, -0.52, 0.5, 0.13], [sx * 0.6, -0.8, 0.3, 0.26]);
+        chin.push([sx * 0.39, -0.82, 0.6, 0.15], [sx * 0.2, -0.85, 0.64, 0.15], [sx * 0.2, -1.02, 0.56, 0.19]);
       }
-      for (const sx of [-1, 1]) { curl(sx * 0.92, -0.32, 0.22, 0.13); curl(sx * 0.95, -0.1, 0.12, 0.11); }
+      chin.push([0, -0.83, 0.67, 0.12], [0, -0.95, 0.66, 0.17], [0, -1.07, 0.54, 0.19], [0, -0.98, 0.42, 0.3]);
+      head.add(blobs(side, matte, R));
+      this.chinBeard = blobs(chin, matte, R);
+      head.add(this.chinBeard);
+      for (const sx of [-1, 1]) {
+        const pivot = new THREE.Group();
+        pivot.position.set(0, -0.425 * R, 0.9 * R); pivot.rotation.set(0, sx * 0.34, -sx * 0.3); pivot.userData.side = sx;
+        const wing = new THREE.Mesh(new THREE.SphereGeometry(R, 14, 10), matte);
+        wing.scale.set(0.24, 0.062, 0.075); wing.position.x = sx * 0.2 * R;
+        pivot.add(wing); head.add(pivot); this.mustache.push(pivot);
+      }
+    }
+    if (L.body === 'mighty') {
+      // Broad round cheeks and jaw under the beard.
+      const jaw = new THREE.Mesh(new THREE.SphereGeometry(R, 28, 20), skin);
+      jaw.scale.set(1.04, 0.62, 0.74); jaw.position.set(0, -0.45 * R, -0.06 * R); head.add(jaw);
+      // A broad, soft nose.
+      const wing = toon(shade(L.skin, 0.93));
+      for (const sx of [-1, 1]) {
+        const w = new THREE.Mesh(new THREE.SphereGeometry(0.085 * R, 12, 10), wing);
+        w.scale.set(1, 0.8, 0.8); w.position.set(sx * 0.125 * R, -0.33 * R, 0.925 * R); head.add(w);
+      }
     }
 
     // A crown of little white flowers with a few leaves.
@@ -1614,6 +1819,10 @@ export class Character {
       put(vPer * 4 + i * 2, x, yB, R * 1.009); put(vPer * 4 + i * 2 + 1, x, yB - tL, R * 1.009);
     }
     pos.needsUpdate = true;
+    if (this.chinBeard) {
+      this.chinBeard.position.set(0, -open * 0.26 * R, -open * 0.1 * R);
+      for (const m of this.mustache) m.rotation.z = -m.userData.side * (0.3 - 0.3 * Math.max(smile, 0));
+    }
   }
 
   /** Simple springy hair: each strand is a chain of beads hanging from the head. */
