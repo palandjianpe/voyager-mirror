@@ -4,3 +4,4 @@ dev-test
 .DS_Store
 .cert
 Claude outputs
+.claude/worktrees
