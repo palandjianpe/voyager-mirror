@@ -127,6 +127,47 @@ function splitAlongLips(geo: THREE.BufferGeometry, W: Float32Array, lipY: (x: nu
   return { W: W1, lower };
 }
 
+const _q = new THREE.Quaternion(), _X = new THREE.Vector3(1, 0, 0);
+
+/**
+ * A painted row of teeth for an arch, center outwards: `widths` are the teeth on one side in mm,
+ * `archMM` the arch's full length. Upper teeth have their gum at the top, lower ones at the bottom.
+ * The sides fade into shadow, as they do inside a real mouth.
+ */
+function teethMaterial(widths: number[], archMM: number, upper: boolean) {
+  const W = 1024, H = 192, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d')!;
+  const gumH = H * 0.3, toothTop = upper ? gumH : 0, toothBot = upper ? H : H - gumH;
+  g.fillStyle = '#b45a62'; g.fillRect(0, 0, W, H);                    // gum
+  g.fillStyle = '#3a1418'; g.fillRect(0, toothTop, W, toothBot - toothTop);   // gaps between teeth
+  const px = W / archMM;
+  const tooth = (x0: number, x1: number) => {
+    const r = Math.min((x1 - x0) * 0.45, 26), inset = 2.5;
+    const grad = g.createLinearGradient(0, toothTop, 0, toothBot);
+    grad.addColorStop(0, upper ? '#b9a88f' : '#ddd3c2');
+    grad.addColorStop(upper ? 0.4 : 0.6, '#ddd3c2');
+    grad.addColorStop(1, upper ? '#cfc2ad' : '#a8977f');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.roundRect(x0 + inset, toothTop - (upper ? r : 0), x1 - x0 - inset * 2, toothBot - toothTop + r, upper ? [0, 0, r, r] : [r, r, 0, 0]);
+    g.fill();
+  };
+  for (const side of [1, -1]) {
+    let at = W / 2;
+    for (const w of widths) { const next = at + side * w * px; tooth(Math.min(at, next), Math.max(at, next)); at = next; }
+  }
+  // Shadow toward the back of the mouth.
+  const shade = g.createLinearGradient(0, 0, W, 0);
+  shade.addColorStop(0.2, 'rgba(30,8,10,0.95)'); shade.addColorStop(0.32, 'rgba(30,8,10,0.55)');
+  shade.addColorStop(0.44, 'rgba(30,8,10,0.08)'); shade.addColorStop(0.56, 'rgba(30,8,10,0.08)');
+  shade.addColorStop(0.68, 'rgba(30,8,10,0.55)'); shade.addColorStop(0.8, 'rgba(30,8,10,0.95)');
+  g.fillStyle = shade; g.fillRect(0, 0, W, H);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, side: THREE.DoubleSide });
+}
+
 /** One eyelid: a small grid that slides from the upper lid line down to the lower one. */
 interface Lid { mesh: THREE.Mesh; x: number[]; yu: number[]; yl: number[]; z: number[][] }
 const LID_COLS = 10, LID_ROWS = 5;
@@ -135,6 +176,7 @@ export class FaceRig {
   private mesh: THREE.SkinnedMesh;
   private index: Record<Target, number> = {} as Record<Target, number>;
   private lids: { L: Lid | null; R: Lid | null } = { L: null, R: null };
+  private jaw: { pivot: THREE.Object3D; rest: THREE.Quaternion; angle: number } | null = null;
 
   /**
    * Call while the model is still in its rest pose, unscaled and unmoved, so its rest space is the
@@ -246,17 +288,37 @@ export class FaceRig {
     geo.morphTargetsRelative = true;
     mesh.updateMorphTargets();
 
-    // Dark mouth and upper teeth behind the lips, riding on the head bone. (Built in rest space,
-    // which is world space here because the model has not been placed yet.)
+    // Inside the mouth, built in rest space (world space here, as the model has not been placed yet).
+    // The cavity is the inside of a dark bag sitting behind the lips: only its far wall is drawn, so it
+    // fills every view through the opening without ever showing through the face.
     const mouthC = new THREE.Vector3(0, (P.lipUpIn[1] + P.lipLowIn[1]) / 2, lipZ);
-    const inside = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshBasicMaterial({ color: '#230a0d' }));
-    inside.scale.set(mouthW * 0.5, 0.018, 0.018); inside.position.set(mouthC.x, mouthC.y - 0.01, mouthC.z - 0.032);
-    // Upper teeth: a shallow arc tucked partly under the upper lip.
-    const teethR = mouthW * 0.32;
-    const teeth = new THREE.Mesh(new THREE.CylinderGeometry(teethR, teethR, 0.0045, 24, 1, true, -1.0, 2.0),
-      new THREE.MeshStandardMaterial({ color: '#d8d0c2', roughness: 0.65, side: THREE.DoubleSide }));
-    teeth.position.set(mouthC.x, mouthC.y - 0.0003, mouthC.z - 0.011 - teethR);
-    for (const m of [inside, teeth]) { headBone.attach(m); m.frustumCulled = false; }
+    const cavity = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18),
+      new THREE.MeshStandardMaterial({ color: '#3a1317', roughness: 0.95, side: THREE.BackSide }));
+    cavity.scale.set(Math.max(0.034, mouthW * 0.68), 0.028, 0.04);
+    cavity.position.set(0, mouthC.y - 0.006, mouthC.z - 0.038);
+
+    // Upper teeth: an arch following the lips, mostly hidden under the upper lip.
+    const upperR = 0.03;
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(upperR, upperR * 0.97, 0.012, 40, 1, true, -1.2, 2.4),
+      teethMaterial([8.5, 6.5, 7.5, 7, 6.5], upperR * 2.4 * 1000, true));
+    upper.position.set(0, mouthC.y + 0.0012, mouthC.z - 0.0065 - upperR);
+
+    // The jaw: lower teeth and tongue swing down with the chin around the same hinge as the skin.
+    const pivot = new THREE.Object3D();
+    pivot.position.copy(hinge);
+    const lowerR = 0.026;
+    const lowerTeeth = new THREE.Mesh(new THREE.CylinderGeometry(lowerR * 0.97, lowerR, 0.009, 36, 1, true, -1.15, 2.3),
+      teethMaterial([5.5, 6, 7, 7, 6.5], lowerR * 2.3 * 1000, false));
+    lowerTeeth.position.set(0, mouthC.y - 0.0062, mouthC.z - 0.011 - lowerR).sub(hinge);
+    const tongue = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 14),
+      new THREE.MeshStandardMaterial({ color: '#8e4048', roughness: 0.5 }));
+    tongue.scale.set(0.019, 0.0058, 0.022);
+    tongue.position.set(0, mouthC.y - 0.0085, mouthC.z - 0.035).sub(hinge);
+    pivot.add(lowerTeeth, tongue);
+
+    for (const m of [cavity, upper, pivot]) headBone.attach(m);
+    for (const m of [cavity, upper, lowerTeeth, tongue]) m.frustumCulled = false;
+    this.jaw = { pivot, rest: pivot.quaternion.clone(), angle: jawAngle };
 
     // Eyelids.
     const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
@@ -353,6 +415,7 @@ export class FaceRig {
     if (inf) {
       const open = clamp01((f.jawOpen - 0.04) * 1.35);
       inf[this.index.jaw] = open;
+      if (this.jaw) this.jaw.pivot.quaternion.copy(this.jaw.rest).multiply(_q.setFromAxisAngle(_X, this.jaw.angle * open));
       inf[this.index.smile] = clamp01(f.smile * 1.3);
       inf[this.index.pucker] = clamp01(f.pucker) * (1 - open);
       inf[this.index.browUpL] = clamp01(f.browUpL);
