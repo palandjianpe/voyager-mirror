@@ -9,7 +9,7 @@ export type HairStyle = 'waves' | 'cards' | 'topknot' | 'mop' | 'sleek' | 'puffs
 export type Outfit = 'voyager' | 'wrap' | 'sundress' | 'gown' | 'natural' | 'dress' | 'shorts';
 export type Accessory = 'none' | 'flower' | 'crown' | 'starfish' | 'bow';
 export type Prop = 'oar' | 'spear' | 'lantern' | 'none';
-export type Body = 'voyager' | 'mighty' | 'little' | 'star' | 'rooster' | 'piglet' | 'realistic';
+export type Body = 'voyager' | 'mighty' | 'little' | 'star' | 'rooster' | 'piglet' | 'realistic' | 'little3d';
 
 export interface Look {
   body: Body; skin: string; hairStyle: HairStyle; hairColor: string; eyeColor: string;
@@ -42,6 +42,9 @@ export const CHARACTERS: { id: Body; label: string; look: Look }[] = [
   // A realistic 3D model (made with Meshy from photo-style reference images of an original young woman).
   { id: 'realistic', label: 'Realistic islander', look: {
     ...DEFAULT_LOOK, body: 'realistic', hairStyle: 'none', outfit: 'natural', accessory: 'none', prop: 'none' } },
+  // The little islander as a detailed 3D cartoon model (made with Meshy from a 3D-style redraw of her turnaround).
+  { id: 'little3d', label: 'Detailed little islander', look: {
+    ...DEFAULT_LOOK, body: 'little3d', hairStyle: 'none', outfit: 'natural', accessory: 'none', prop: 'none' } },
   { id: 'piglet', label: 'Piglet pal', look: {
     body: 'piglet', skin: '#f9b3a6', hairStyle: 'none', hairColor: '#7a4638', eyeColor: '#5a2f1c', outfit: 'natural',
     topColor: '#cf9379', bottomColor: '#f9b3a6', accessory: 'none', accentColor: '#ff7a59', prop: 'none', beard: 'none', companion: 'none' } },
@@ -95,7 +98,16 @@ interface BodySpec {
   /** Brow thickness (0 hides the brows) and nose size, relative to the voyager's. */
   brow: number; nose: number;
 }
+/** Characters that are rigged 3D models loaded from files rather than built from shapes. */
+const MODEL_FILES: Partial<Record<Body, { model: string; face: string | null; name: string; toon?: boolean }>> = {
+  realistic: { model: 'islander-rigged.glb', face: 'islander-face.json', name: 'realistic character' },
+  little3d: { model: 'little-rigged.glb', face: 'little-face.json', name: 'detailed little islander', toon: true },
+};
+
 const BODIES: Record<Body, BodySpec> = {
+  little3d: { p: { headR: 0.25, torso: 0.38, neck: 0.045, shoulderHalf: 0.13, hipHalf: 0.095, upperArm: 0.17, foreArm: 0.15, hand: 0.075,
+    upperLeg: 0.2, lowerLeg: 0.18, foot: 0.12, ankleH: 0.04 }, bulk: 1, hips: 1, profile: FIGURE, species: 'human',
+    eye: { re: 0.2, ex: 0.4, open: -0.78, lower: -2.15, sx: 1.2, wing: true }, brow: 1, nose: 1 },
   realistic: { p: { headR: 0.11, torso: 0.5, neck: 0.08, shoulderHalf: 0.19, hipHalf: 0.09, upperArm: 0.28, foreArm: 0.25, hand: 0.08,
     upperLeg: 0.42, lowerLeg: 0.4, foot: 0.2, ankleH: 0.07 }, bulk: 1, hips: 1, profile: FIGURE, species: 'human',
     eye: { re: 0.2, ex: 0.4, open: -0.78, lower: -2.15, sx: 1.2, wing: true }, brow: 1, nose: 1 },
@@ -1085,14 +1097,15 @@ export class Character {
   private build() {
     const L = this.look, B = BODIES[L.body] ?? BODIES.voyager;
     Object.assign(P, B.p);
-    if (L.body === 'realistic') {
+    const file = MODEL_FILES[L.body];
+    if (file) {
       // Load the rigged model; once it arrives, measure it so the rig and camera match its body.
-      const model = new RiggedModel(`${import.meta.env.BASE_URL}characters/islander-rigged.glb`,
-        `${import.meta.env.BASE_URL}characters/islander-face.json`, (m) => {
+      const base = `${import.meta.env.BASE_URL}characters/`;
+      const model = new RiggedModel(base + file.model, file.face ? base + file.face : null, (m) => {
         if (this.rigged !== model) return;          // the look changed while it was loading
         if (m.size) Object.assign(P, m.size);
         this.onBodyChange?.();
-      }, () => this.onLoadError?.('The realistic character could not be loaded.'));
+      }, () => this.onLoadError?.(`The ${file.name} could not be loaded.`), file.toon);
       this.rigged = model;
       this.group.add(model.group);
       return;

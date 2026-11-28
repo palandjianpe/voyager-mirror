@@ -127,6 +127,27 @@ function splitAlongLips(geo: THREE.BufferGeometry, W: Float32Array, lipY: (x: nu
   return { W: W1, lower };
 }
 
+type RGB = [number, number, number];
+/** Reads a texture's colours (0–255) at texture positions. */
+function texturePixels(tex: THREE.Texture) {
+  const img = tex.image as CanvasImageSource & { width: number; height: number };
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(img, 0, 0);
+  const data = g.getImageData(0, 0, c.width, c.height).data;
+  const fr = (v: number) => v - Math.floor(v);
+  return (uv: THREE.Vector2): RGB | null => {
+    const x = Math.min(c.width - 1, Math.floor(fr(uv.x) * c.width));
+    const yy = tex.flipY ? 1 - fr(uv.y) : fr(uv.y);
+    const y = Math.min(c.height - 1, Math.floor(yy * c.height));
+    const i = (y * c.width + x) * 4;
+    return [data[i], data[i + 1], data[i + 2]];
+  };
+}
+
+/** Distance between the outer eye corners of the adult face the expression sizes were tuned on. */
+const ADULT_EYE_SPAN = 0.0887;
 const _q = new THREE.Quaternion(), _X = new THREE.Vector3(1, 0, 0);
 
 /**
@@ -169,7 +190,7 @@ function teethMaterial(widths: number[], archMM: number, upper: boolean) {
 }
 
 /** One eyelid: a small grid that slides from the upper lid line down to the lower one. */
-interface Lid { mesh: THREE.Mesh; x: number[]; yu: number[]; yl: number[]; z: number[][] }
+interface Lid { mesh: THREE.Mesh; x: number[]; yu: number[]; yl: number[]; z: number[][]; lash?: THREE.Mesh }
 const LID_COLS = 10, LID_ROWS = 5;
 
 export class FaceRig {
@@ -182,7 +203,8 @@ export class FaceRig {
    * Call while the model is still in its rest pose, unscaled and unmoved, so its rest space is the
    * space the face map was measured in.
    */
-  constructor(mesh: THREE.SkinnedMesh, map: FaceMap, headBone: THREE.Bone) {
+  /** `cartoon`: the eyes are big painted cartoon eyes, closed by plain skin lids with a lash line. */
+  constructor(mesh: THREE.SkinnedMesh, map: FaceMap, headBone: THREE.Bone, cartoon = false) {
     this.mesh = mesh;
     const geo = mesh.geometry as THREE.BufferGeometry;
     // A skinned mesh is drawn through its bones, not its node: at rest a vertex sits at
@@ -190,8 +212,13 @@ export class FaceRig {
     const toWorld = mesh.bindMatrix.clone(), toLocal = toWorld.clone().invert();
     const linear = new THREE.Matrix3().setFromMatrix4(toLocal);
 
-    const P = map.points, L = map.lines;
-    const head = new THREE.Vector3(...map.head);
+    // Every size below is for an adult face. A bigger or smaller face (a cartoon toddler's head is about
+    // half again as big) is worked on scaled to that size, and the results are scaled back.
+    const u = Math.abs(map.points.lEyeOuter[0] - map.points.rEyeOuter[0]) / ADULT_EYE_SPAN || 1;
+    const sc = (p: V): V => [p[0] / u, p[1] / u, p[2] / u];
+    const P = Object.fromEntries(Object.entries(map.points).map(([k, p]) => [k, sc(p)])) as Record<string, V>;
+    const L = Object.fromEntries(Object.entries(map.lines).map(([k, l]) => [k, l.map(sc)])) as Record<string, V[]>;
+    const head = new THREE.Vector3(...sc(map.head));
     const mouthW = Math.abs(P.mouthL[0] - P.mouthR[0]);
     const lipZ = P.lipUpIn[2];
     const lipY = (x: number) => (lineY(L.lipUpper, x) + lineY(L.lipLower, x)) / 2;
@@ -200,7 +227,7 @@ export class FaceRig {
     const pos0 = geo.attributes.position as THREE.BufferAttribute;
     let W: Float32Array = new Float32Array(pos0.count * 3);
     const v = new THREE.Vector3();
-    for (let i = 0; i < pos0.count; i++) { v.fromBufferAttribute(pos0, i).applyMatrix4(toWorld); W[i * 3] = v.x; W[i * 3 + 1] = v.y; W[i * 3 + 2] = v.z; }
+    for (let i = 0; i < pos0.count; i++) { v.fromBufferAttribute(pos0, i).applyMatrix4(toWorld).divideScalar(u); W[i * 3] = v.x; W[i * 3 + 1] = v.y; W[i * 3 + 2] = v.z; }
 
     const ends = [L.lipUpper[0][0], L.lipUpper[L.lipUpper.length - 1][0]];
     const cornerX = Math.min(...ends.map(Math.abs)) * 0.95;
@@ -278,7 +305,7 @@ export class FaceRig {
     TARGETS.forEach((t, k) => {
       const d = deltas[t];
       for (let i = 0; i < n; i++) {
-        dv.set(d[i * 3], d[i * 3 + 1], d[i * 3 + 2]).applyMatrix3(linear);
+        dv.set(d[i * 3], d[i * 3 + 1], d[i * 3 + 2]).multiplyScalar(u).applyMatrix3(linear);
         d[i * 3] = dv.x; d[i * 3 + 1] = dv.y; d[i * 3 + 2] = dv.z;
       }
       const attr = new THREE.Float32BufferAttribute(d, 3); attr.name = t;
@@ -287,6 +314,11 @@ export class FaceRig {
     geo.morphAttributes.position = morphs;
     geo.morphTargetsRelative = true;
     mesh.updateMorphTargets();
+
+    // The mouth parts and eyelids are built in the scaled space, inside a holder that scales them back
+    // and rides on the head bone.
+    const holder = new THREE.Group();
+    holder.scale.setScalar(u);
 
     // Inside the mouth, built in rest space (world space here, as the model has not been placed yet).
     // The cavity is the inside of a dark bag sitting behind the lips: only its far wall is drawn, so it
@@ -316,25 +348,43 @@ export class FaceRig {
     tongue.position.set(0, mouthC.y - 0.0085, mouthC.z - 0.035).sub(hinge);
     pivot.add(lowerTeeth, tongue);
 
-    for (const m of [cavity, upper, pivot]) headBone.attach(m);
+    holder.add(cavity, upper, pivot);
     for (const m of [cavity, upper, lowerTeeth, tongue]) m.frustumCulled = false;
     this.jaw = { pivot, rest: pivot.quaternion.clone(), angle: jawAngle };
 
     // Eyelids.
     const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
     const uv = geo.attributes.uv as THREE.BufferAttribute | undefined;
-    if (uv) {
+    const texture = (material as THREE.MeshStandardMaterial).map;
+    if (uv && cartoon && texture?.image) {
+      const probe = this.surfaceProbe(W, geo.index!, uv, [L.lLidUp, L.lLidLow, L.rLidUp, L.rLidLow], head.z, 0.04);
+      const pixel = texturePixels(texture);
+      // Skin colour: the middle of several spots around the eyes that are well clear of them.
+      const spots: [number, number][] = [[0, (P.rEyeInner[1] + P.lEyeInner[1]) / 2 - 0.004]];
+      for (const e of [P.lEyeOuter, P.rEyeOuter]) spots.push([e[0] * 0.7, e[1] - 0.03], [e[0] * 0.5, e[1] - 0.034]);
+      const cols = spots.map(([x, y]) => { const h = probe(x, y); return h ? pixel(h.uv) : null; }).filter((c): c is RGB => !!c);
+      const skin: RGB = [0, 1, 2].map((k) => cols.map((c) => c[k]).sort((a, b) => a - b)[cols.length >> 1]) as RGB;
+      const lidMat = (material as THREE.MeshStandardMaterial).clone();
+      lidMat.map = null; lidMat.normalMap = null;
+      lidMat.color = new THREE.Color('#ffffff'); lidMat.vertexColors = true;
+      const lashMat = (material as THREE.MeshStandardMaterial).clone();
+      lashMat.map = null; lashMat.normalMap = null; lashMat.color = new THREE.Color('#2b1a14');
+      this.lids.L = this.makeCartoonLid(P.lEyeInner, P.lEyeOuter, probe, pixel, skin, lidMat, lashMat, holder);
+      this.lids.R = this.makeCartoonLid(P.rEyeInner, P.rEyeOuter, probe, pixel, skin, lidMat, lashMat, holder);
+    } else if (uv) {
       const probe = this.surfaceProbe(W, geo.index!, uv, [L.lLidUp, L.lLidLow, L.rLidUp, L.rLidLow], head.z);
-      this.lids.L = this.makeLid(L.lLidUp, L.lLidLow, probe, material, headBone);
-      this.lids.R = this.makeLid(L.rLidUp, L.rLidLow, probe, material, headBone);
+      this.lids.L = this.makeLid(L.lLidUp, L.lLidLow, probe, material, holder);
+      this.lids.R = this.makeLid(L.rLidUp, L.rLidLow, probe, material, holder);
     }
+    holder.updateMatrixWorld(true);
+    headBone.attach(holder);
   }
 
   /** Looks straight onto the face at (x, y): the surface depth there and its texture position. */
-  private surfaceProbe(W: Float32Array, index: THREE.BufferAttribute, uv: THREE.BufferAttribute, lines: V[][], headZ: number) {
+  private surfaceProbe(W: Float32Array, index: THREE.BufferAttribute, uv: THREE.BufferAttribute, lines: V[][], headZ: number, pad = 0) {
     const all = lines.flat();
-    const x0 = Math.min(...all.map((p) => p[0])) - 0.015, x1 = Math.max(...all.map((p) => p[0])) + 0.015;
-    const y0 = Math.min(...all.map((p) => p[1])) - 0.015, y1 = Math.max(...all.map((p) => p[1])) + 0.03;
+    const x0 = Math.min(...all.map((p) => p[0])) - Math.max(pad, 0.015), x1 = Math.max(...all.map((p) => p[0])) + Math.max(pad, 0.015);
+    const y0 = Math.min(...all.map((p) => p[1])) - Math.max(pad, 0.015), y1 = Math.max(...all.map((p) => p[1])) + Math.max(pad, 0.03);
     const inBox = (i: number) => W[i * 3] > x0 && W[i * 3] < x1 && W[i * 3 + 1] > y0 && W[i * 3 + 1] < y1 && W[i * 3 + 2] > headZ;
     const tris: number[] = [];
     for (let f = 0; f < index.count; f += 3) {
@@ -355,7 +405,7 @@ export class FaceRig {
   }
 
   private makeLid(up: V[], low: V[], probe: (x: number, y: number) => { z: number; uv: THREE.Vector2 } | null,
-    material: THREE.Material, headBone: THREE.Bone): Lid | null {
+    material: THREE.Material, holder: THREE.Object3D): Lid | null {
     const xs = up.map((p) => p[0]);
     const xa = Math.min(...xs), xb = Math.max(...xs);
     const lid: Lid = { mesh: null!, x: [], yu: [], yl: [], z: [] };
@@ -390,7 +440,96 @@ export class FaceRig {
     this.shapeLid(lid, 1);
     g.computeVertexNormals();      // the closed lid's normals serve for every amount of closing
     lid.mesh.visible = false;
-    headBone.attach(lid.mesh);
+    holder.add(lid.mesh);
+    return lid;
+  }
+
+  /**
+   * A lid for a painted cartoon eye. The eye's outline is found in the texture: looking onto the face
+   * around the eye, every spot that is clearly not skin (white, iris, pupil, lashes) is eye, and each
+   * column of the eye runs from its top to its bottom. The lid is plain skin with a dark lash line.
+   */
+  private makeCartoonLid(inner: V, outer: V, probe: (x: number, y: number) => { z: number; uv: THREE.Vector2 } | null,
+    pixel: (uv: THREE.Vector2) => RGB | null, skin: RGB, lidMat: THREE.Material, lashMat: THREE.Material, holder: THREE.Object3D): Lid | null {
+    const cx = (inner[0] + outer[0]) / 2, cy = (inner[1] + outer[1]) / 2, w = Math.abs(outer[0] - inner[0]);
+    const N = 56, M = 90, x0 = cx - w, x1 = cx + w, y0 = cy - w, y1 = cy + w;
+    const X = (i: number) => x0 + (x1 - x0) * (i / (N - 1)), Y = (j: number) => y0 + (y1 - y0) * (j / (M - 1));
+    const eye = (x: number, y: number) => {
+      const h = probe(x, y), c = h && pixel(h.uv);
+      return !!c && Math.hypot(c[0] - skin[0], c[1] - skin[1], c[2] - skin[2]) > 70;
+    };
+    const jc = Math.round(((cy - y0) / (y1 - y0)) * (M - 1));
+    const found: { x: number; top: number; bot: number }[] = [];
+    for (let i = 0; i < N; i++) {
+      const col = Array.from({ length: M }, (_, j) => eye(X(i), Y(j)));
+      // Start from the eye's middle row (or the nearest eye spot to it) and grow up and down.
+      let j0 = -1;
+      for (let d = 0; d < M * 0.12 && j0 < 0; d++) { if (col[jc + d]) j0 = jc + d; else if (col[jc - d]) j0 = jc - d; }
+      if (j0 < 0) { found.push({ x: X(i), top: NaN, bot: NaN }); continue; }
+      let top = j0, bot = j0;
+      for (let j = j0 + 1, gap = 0; j < M; j++) { if (col[j]) { top = j; gap = 0; } else if (++gap > 2) break; }
+      for (let j = j0 - 1, gap = 0; j >= 0; j--) { if (col[j]) { bot = j; gap = 0; } else if (++gap > 2) break; }
+      found.push({ x: X(i), top: Y(top), bot: Y(bot) });
+    }
+    // The eye is the unbroken run of columns through its middle.
+    let a = N >> 1, b = N >> 1;
+    if (isNaN(found[a].top)) return null;
+    while (a > 0 && !isNaN(found[a - 1].top)) a--;
+    while (b < N - 1 && !isNaN(found[b + 1].top)) b++;
+    const run = found.slice(a, b + 1);
+    if (run.length < 6) return null;
+    const at = (x: number, k: 'top' | 'bot') => {
+      const t = THREE.MathUtils.clamp((x - run[0].x) / (run[run.length - 1].x - run[0].x), 0, 1) * (run.length - 1);
+      const i = Math.min(run.length - 2, Math.floor(t)), f = t - i;
+      return run[i][k] + (run[i + 1][k] - run[i][k]) * f;
+    };
+    const lid: Lid = { mesh: null!, x: [], yu: [], yl: [], z: [] };
+    const margin = 0.0016, xa = run[0].x - 0.0016, xb = run[run.length - 1].x + 0.0016;
+    const colors: number[] = [];
+    const near = (x: number, y: number) => {
+      const h = probe(x, y), c = h && pixel(h.uv);
+      return c && Math.hypot(c[0] - skin[0], c[1] - skin[1], c[2] - skin[2]) < 60 ? c : skin;
+    };
+    const lin = (c: RGB) => new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace);
+    for (let c = 0; c < LID_COLS; c++) {
+      const x = xa + (xb - xa) * (c / (LID_COLS - 1));
+      // Average with the neighbouring columns to smooth the outline a little; the lid reaches just past the
+      // painted outline all round, closing to a point at the corners.
+      const mid = (k: 'top' | 'bot') => (at(x - 0.0008, k) + at(x, k) + at(x + 0.0008, k)) / 3;
+      const round = Math.sqrt(Math.max(0, 1 - ((2 * c) / (LID_COLS - 1) - 1) ** 2));
+      const top = mid('top') + margin * (0.3 + 0.7 * round);
+      const bot = mid('bot') - margin * (0.3 + 0.7 * round);
+      lid.x.push(x); lid.yu.push(top); lid.yl.push(Math.min(bot, top));
+      const zs: number[] = [];
+      for (let r = 0; r < LID_ROWS; r++) {
+        const hit = probe(x, top - (top - bot) * (r / (LID_ROWS - 1)));
+        zs.push(hit ? hit.z : (zs.length ? zs[zs.length - 1] : cy));
+      }
+      lid.z.push(zs);
+      // The lid takes the skin colour just above the eye at the top, blending to that just below it.
+      const above = lin(near(x, top + 0.0018)), below = lin(near(x, bot - 0.0018));
+      for (let r = 0; r < LID_ROWS; r++) { const t = above.clone().lerp(below, r / (LID_ROWS - 1)); colors.push(t.r, t.g, t.b); }
+    }
+    if (lid.z.flat().some((z) => z === cy)) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(LID_COLS * LID_ROWS * 3), 3));
+    const tris: number[] = [];
+    const id = (c: number, r: number) => c * LID_ROWS + r;
+    for (let c = 0; c < LID_COLS - 1; c++) for (let r = 0; r < LID_ROWS - 1; r++) {
+      tris.push(id(c, r), id(c, r + 1), id(c + 1, r), id(c + 1, r), id(c, r + 1), id(c + 1, r + 1));
+    }
+    g.setIndex(tris);
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    lid.mesh = new THREE.Mesh(g, lidMat);
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(LID_COLS * 2 * 3), 3));
+    const lt: number[] = [];
+    for (let c = 0; c < LID_COLS - 1; c++) lt.push(c * 2, c * 2 + 1, c * 2 + 2, c * 2 + 2, c * 2 + 1, c * 2 + 3);
+    lg.setIndex(lt);
+    lid.lash = new THREE.Mesh(lg, lashMat);
+    this.shapeLid(lid, 1);
+    g.computeVertexNormals(); lg.computeVertexNormals();
+    for (const m of [lid.mesh, lid.lash]) { m.frustumCulled = false; m.visible = false; holder.add(m); }
     return lid;
   }
 
@@ -407,6 +546,18 @@ export class FaceRig {
       }
     }
     pos.needsUpdate = true;
+    if (lid.lash) {
+      // The lash line rides along the lid's lower edge, thick in the middle and thin at the corners.
+      const lp = lid.lash.geometry.attributes.position as THREE.BufferAttribute;
+      for (let c = 0; c < LID_COLS; c++) {
+        const k = c * LID_ROWS + LID_ROWS - 1;
+        const edge = Math.sin(Math.PI * (c / (LID_COLS - 1)));
+        const thick = 0.0007 + 0.0011 * edge;
+        lp.setXYZ(c * 2, pos.getX(k), pos.getY(k) + thick, pos.getZ(k) + 0.0003);
+        lp.setXYZ(c * 2 + 1, pos.getX(k), pos.getY(k) - 0.0002, pos.getZ(k) + 0.0003);
+      }
+      lp.needsUpdate = true;
+    }
   }
 
   /** Sets the expression from the tracked face (values are the character's own left and right). */
@@ -427,6 +578,7 @@ export class FaceRig {
       if (!lid) continue;
       const k = clamp01(w);
       lid.mesh.visible = k > 0.03;
+      if (lid.lash) lid.lash.visible = lid.mesh.visible;
       if (lid.mesh.visible) this.shapeLid(lid, k);
     }
   }

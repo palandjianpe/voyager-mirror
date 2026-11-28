@@ -32,6 +32,20 @@ function frameQ(x: THREE.Vector3, y: THREE.Vector3, out: THREE.Quaternion) {
   return out.setFromRotationMatrix(m4.makeBasis(xx, yy, z));
 }
 
+let steps: THREE.DataTexture | null = null;
+/** A cartoon-shaded copy of a model's material, keeping its painted texture and surface detail. */
+function toonCopy(m: THREE.MeshStandardMaterial) {
+  if (!steps) {
+    steps = new THREE.DataTexture(new Uint8Array([165, 215, 255]), 3, 1, THREE.RedFormat);
+    steps.minFilter = steps.magFilter = THREE.NearestFilter;
+    steps.needsUpdate = true;
+  }
+  return new THREE.MeshToonMaterial({
+    map: m.map, normalMap: m.normalMap, normalScale: m.normalScale, color: m.color, gradientMap: steps,
+    transparent: m.transparent, alphaTest: m.alphaTest, side: m.side,
+  });
+}
+
 export class RiggedModel {
   readonly group = new THREE.Group();
   ready = false;
@@ -47,8 +61,11 @@ export class RiggedModel {
   private restShoulderFrame = new THREE.Quaternion();
   private face: FaceRig | null = null;
 
-  /** `faceUrl` is the map of its eyelids, lips and brows; without it the face stays still. */
-  constructor(url: string, faceUrl: string | null, onReady: (m: RiggedModel) => void, onError: (e: unknown) => void) {
+  /**
+   * `faceUrl` is the map of its eyelids, lips and brows; without it the face stays still.
+   * `toon` redraws it with the same stepped cartoon shading as the hand-built characters.
+   */
+  constructor(url: string, faceUrl: string | null, onReady: (m: RiggedModel) => void, onError: (e: unknown) => void, toon = false) {
     this.group.add(this.root);
     const faceMap: Promise<FaceMap | null> = faceUrl
       ? fetch(faceUrl).then((r) => (r.ok ? r.json() : null)).catch(() => null)
@@ -59,7 +76,10 @@ export class RiggedModel {
       let skinned: THREE.SkinnedMesh | null = null;
       scene.traverse((o) => {
         const mesh = o as THREE.SkinnedMesh;
-        if (mesh.isMesh) { mesh.frustumCulled = false; mesh.castShadow = false; }
+        if (mesh.isMesh) {
+          mesh.frustumCulled = false; mesh.castShadow = false;
+          if (toon) mesh.material = toonCopy(mesh.material as THREE.MeshStandardMaterial);
+        }
         if (mesh.isSkinnedMesh && !skinned) skinned = mesh;
         if ((o as THREE.Bone).isBone) this.bones.set(o.name, o as THREE.Bone);
       });
@@ -69,7 +89,7 @@ export class RiggedModel {
       }
       // Both of these measure the model, so they run in its rest pose, before it is ever posed.
       this.captureRest();
-      if (map && skinned) this.face = new FaceRig(skinned, map, this.b('Head'));
+      if (map && skinned) this.face = new FaceRig(skinned, map, this.b('Head'), toon);
       this.ready = true;
       onReady(this);
     }).catch(onError);
