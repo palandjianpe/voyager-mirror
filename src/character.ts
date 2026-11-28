@@ -39,8 +39,8 @@ export const CHARACTERS: { id: Body; label: string; look: Look }[] = [
     body: 'rooster', skin: '#fbf1dc', hairStyle: 'none', hairColor: '#21150f', eyeColor: '#2a1a10', outfit: 'natural',
     topColor: '#f0b23c', bottomColor: '#1d8f8a', accessory: 'none', accentColor: '#2f62c4', prop: 'none', beard: 'none', companion: 'none' } },
   { id: 'piglet', label: 'Piglet pal', look: {
-    body: 'piglet', skin: '#f6b3bd', hairStyle: 'none', hairColor: '#21150f', eyeColor: '#2a1a10', outfit: 'natural',
-    topColor: '#c58a6a', bottomColor: '#f6b3bd', accessory: 'none', accentColor: '#ff7a59', prop: 'none', beard: 'none', companion: 'none' } },
+    body: 'piglet', skin: '#f9b3a6', hairStyle: 'none', hairColor: '#7a4638', eyeColor: '#5a2f1c', outfit: 'natural',
+    topColor: '#cf9379', bottomColor: '#f9b3a6', accessory: 'none', accentColor: '#ff7a59', prop: 'none', beard: 'none', companion: 'none' } },
 ];
 
 export const PALETTE = {
@@ -70,8 +70,11 @@ const TODDLER = [[0.001, -0.03], [0.13, -0.02], [0.16, 0.06], [0.175, 0.17], [0.
   [0.07, 0.53], [0.001, 0.54]];
 const BIRD = [[0.001, -0.08], [0.17, -0.07], [0.26, 0.04], [0.29, 0.17], [0.27, 0.31], [0.21, 0.43], [0.14, 0.5],
   [0.08, 0.54], [0.001, 0.555]];
-const PIG = [[0.001, -0.04], [0.16, -0.03], [0.2, 0.08], [0.215, 0.2], [0.2, 0.32], [0.17, 0.42], [0.12, 0.5],
-  [0.06, 0.54], [0.001, 0.55]];
+// A pear: narrow shoulders, a big round belly, and a rounded bottom that hangs below the hip joints.
+const PIG = [[0.001, -0.175], [0.08, -0.168], [0.15, -0.14], [0.21, -0.085], [0.25, -0.01], [0.267, 0.08], [0.265, 0.17],
+  [0.245, 0.27], [0.215, 0.36], [0.18, 0.44], [0.15, 0.5], [0.085, 0.545], [0.001, 0.555]];
+/** Front-to-back depth of the piglet's body relative to its width (the people are flatter). */
+const PIG_DEPTH = 0.92;
 
 interface BodySpec {
   p: typeof P;
@@ -99,9 +102,9 @@ const BODIES: Record<Body, BodySpec> = {
   rooster: { p: { headR: 0.16, torso: 0.4, neck: 0.1, shoulderHalf: 0.12, hipHalf: 0.07, upperArm: 0.2, foreArm: 0.2, hand: 0.1,
     upperLeg: 0.2, lowerLeg: 0.34, foot: 0.15, ankleH: 0.04 }, bulk: 1.1, hips: 1.0, profile: BIRD, species: 'bird',
     eye: { re: 0.26, ex: 0.4, open: -1.1, lower: -2.6, sx: 1.0, wing: false }, brow: 0.7, nose: 0 },
-  piglet: { p: { headR: 0.3, torso: 0.32, neck: 0.02, shoulderHalf: 0.15, hipHalf: 0.1, upperArm: 0.14, foreArm: 0.12, hand: 0.07,
-    upperLeg: 0.14, lowerLeg: 0.12, foot: 0.1, ankleH: 0.05 }, bulk: 1.35, hips: 1.15, profile: PIG, species: 'pig',
-    eye: { re: 0.2, ex: 0.42, open: -1.0, lower: -2.45, sx: 1.0, wing: false }, brow: 0, nose: 0 },
+  piglet: { p: { headR: 0.26, torso: 0.38, neck: 0, shoulderHalf: 0.19, hipHalf: 0.115, upperArm: 0.14, foreArm: 0.12, hand: 0.07,
+    upperLeg: 0.12, lowerLeg: 0.11, foot: 0.1, ankleH: 0.05 }, bulk: 1.05, hips: 1.15, profile: PIG, species: 'pig',
+    eye: { re: 0.25, ex: 0.47, open: -1.45, lower: -2.8, sx: 0.92, wing: false }, brow: 0.32, nose: 0 },
 };
 
 /** Joint positions for one frame. "L" and "R" are the character's own left and right. */
@@ -769,7 +772,14 @@ export class Character {
       add('shoulder' + s, ball((bare ? 0.056 : 0.074) * b, bare ? skin : top));
       add('elbow' + s, ball(0.042 * b, skin));
       if (pig) {
-        const h = ball(0.05 * b, hoofMat); h.geometry.scale(1, 0.85, 0.9); add('hand' + s, h);
+        // A dark cloven hoof: a rounded cuff that widens from the wrist, ending in two blunt toes.
+        const h = new THREE.Group();
+        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.036, 0.06, 16), hoofMat);
+        cuff.scale.z = 0.85; cuff.position.y = -0.012; h.add(cuff);
+        for (const tx of [-1, 1]) {
+          const toe = ball(0.026, hoofMat); toe.scale.set(0.95, 1.45, 1.1); toe.position.set(tx * 0.02, 0.022, 0); h.add(toe);
+        }
+        add('hand' + s, h);
       } else if (bird) {
         // Wing tips: a little fan of feathers instead of a hand.
         const h = new THREE.Group();
@@ -781,9 +791,10 @@ export class Character {
       } else {
         const hand = ball(0.05 * b, skin); hand.geometry.scale(1, 1.25, 0.8); add('hand' + s, hand);
       }
-      add('thigh' + s, seg(0.082 * b, 0.056 * b, skin));
-      add('shin' + s, bird ? seg(0.018, 0.015, legMat) : seg(0.055 * b, 0.037 * b, skin));
-      add('knee' + s, ball(bird ? 0.024 : 0.055 * b, legMat));
+      // The piglet's legs are short straight stumps.
+      add('thigh' + s, pig ? seg(0.085, 0.07, skin) : seg(0.082 * b, 0.056 * b, skin));
+      add('shin' + s, bird ? seg(0.018, 0.015, legMat) : pig ? seg(0.07, 0.066, skin) : seg(0.055 * b, 0.037 * b, skin));
+      add('knee' + s, ball(bird ? 0.024 : pig ? 0.07 : 0.055 * b, legMat));
       if (bird) {
         // Three toes forward and one back.
         const foot = new THREE.Group();
@@ -793,7 +804,14 @@ export class Character {
         }
         add('foot' + s, foot);
       } else if (pig) {
-        const foot = ball(0.05 * b, hoofMat); foot.geometry.scale(1, 0.7, 1.25); add('foot' + s, foot);
+        // A flat-bottomed hoof the width of the leg, with two toes at the front.
+        const foot = new THREE.Group();
+        const heel = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.076, 0.062, 20), hoofMat);
+        heel.position.set(0, -0.004, -0.045); foot.add(heel);
+        for (const tx of [-1, 1]) {
+          const toe = ball(0.04, hoofMat); toe.scale.set(0.9, 0.78, 1.3); toe.position.set(tx * 0.034, -0.004, 0.0); foot.add(toe);
+        }
+        add('foot' + s, foot);
       } else if (bare) {
         const foot = ball(0.047 * b, skin); foot.geometry.scale(0.95, 0.62, 1.95); add('foot' + s, foot);
       } else {
@@ -813,7 +831,7 @@ export class Character {
 
     // Torso: a lathe shape, flattened front to back.
     const torsoMesh = new THREE.Mesh(new THREE.LatheGeometry(vec2s(bare ? prof : TUNIC), 32), bare ? skin : top);
-    torsoMesh.scale.z = 0.72;
+    torsoMesh.scale.z = pig ? PIG_DEPTH : 0.72;
     this.torso.add(torsoMesh);
     // A point on the torso surface (front, or back when `back`), for necklaces, spots and straps.
     const onChest = (x: number, y: number, lift: number, back = false) => {
@@ -905,11 +923,22 @@ export class Character {
         hackles.scale.z = 0.72;
         this.torso.add(hackles);
       } else if (pig) {
-        // A few soft spots on the belly, side and back.
-        const spot = toon(L.topColor);
-        for (const [x, y, r, back] of [[0.07, 0.16, 0.05, 0], [-0.09, 0.3, 0.035, 0], [0.1, 0.34, 0.03, 1], [-0.06, 0.12, 0.055, 1]] as [number, number, number, number][]) {
-          const m = ball(r, spot); m.scale.set(1, 0.8, 0.25);
-          m.position.copy(onChest(x, y, 0.0, !!back)); m.lookAt(m.position.clone().multiplyScalar(2)); this.torso.add(m);
+        // A few soft light-brown spots on the belly, sides and back. Each is a tilted oval patch
+        // wrapped onto the body surface: [angle around the body (0 = front), height, width, height, tilt].
+        const spot = toon(L.topColor, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+        const spots = [[-0.42, 0.03, 0.05, 0.05, 0.6], [-0.3, 0.23, 0.029, 0.028, 0.3], [0.46, 0.17, 0.034, 0.036, -0.3],
+          [0.36, 0.035, 0.019, 0.02, 0], [1.5, 0.2, 0.04, 0.062, 0.4], [1.75, 0.02, 0.021, 0.022, 0], [-1.5, 0.06, 0.032, 0.04, 0],
+          [-1.25, -0.04, 0.016, 0.02, 0], [Math.PI + 0.4, 0.3, 0.052, 0.05, -0.5], [Math.PI + 0.62, 0.13, 0.019, 0.026, 0]];
+        for (const [a0, y0, ru, rv, tilt] of spots) {
+          const g = new THREE.RingGeometry(0.0001, 1, 20, 3), gp = g.attributes.position as THREE.BufferAttribute;
+          const c = Math.cos(tilt), sn = Math.sin(tilt);
+          for (let i = 0; i < gp.count; i++) {
+            const u = gp.getX(i) * ru, v = gp.getY(i) * rv;
+            const y = y0 + u * sn + v * c, r = slice(prof, y, y, 1, 1.006)[0].x, a = a0 + (u * c - v * sn) / r;
+            gp.setXYZ(i, Math.sin(a) * r, y, Math.cos(a) * r * PIG_DEPTH);
+          }
+          g.computeVertexNormals();
+          this.torso.add(new THREE.Mesh(g, spot));
         }
       }
     } else {
@@ -997,11 +1026,15 @@ export class Character {
       tail.position.set(0, 0.1, -0.16 * hs);
       this.hips.add(tail);
     } else if (pig) {
-      // A curly tail.
-      const pts: THREE.Vector3[] = [];
-      for (let i = 0; i <= 24; i++) { const t = i / 24, a = t * Math.PI * 3.2; pts.push(new THREE.Vector3(Math.cos(a) * 0.025, 0.02 + Math.sin(a) * 0.025, -t * 0.08)); }
-      const tail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.009, 6, false), skin);
-      tail.position.set(0, 0.04, -0.16 * hs);
+      // A curly tail: a spiral that winds tighter towards its tip, poking out of the rump.
+      const pts: THREE.Vector3[] = [new THREE.Vector3(0, -0.035, 0.05)];
+      for (let i = 0; i <= 28; i++) {
+        const t = i / 28, a = -Math.PI / 2 + t * Math.PI * 3.1, r = 0.052 - 0.04 * t;
+        pts.push(new THREE.Vector3(Math.cos(a) * r, 0.015 + Math.sin(a) * r, -0.016 - t * 0.07));
+      }
+      const tail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.013, 7, false), toon(shade(L.skin, 0.9)));
+      const tip = ball(0.013, tail.material); tip.position.copy(pts[pts.length - 1]); tail.add(tip);
+      tail.position.set(0, 0.03, -0.245);
       this.hips.add(tail);
     }
     this.group.add(this.hips);
@@ -1138,17 +1171,32 @@ export class Character {
         w.scale.set(0.6, 1.45, 0.6); w.position.set(sx * 0.08 * R, -0.58 * R, 0.86 * R); head.add(w);
       }
     } else {
-      // Snout with two nostrils, and perky pointed ears.
-      const snoutMat = toon(mix(L.skin, '#ff8fa3', 0.3));
-      const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.26 * R, 0.27 * R, 0.2 * R, 28).rotateX(Math.PI / 2), snoutMat);
-      snout.position.set(0, -0.24 * R, 0.97 * R); head.add(snout);
+      // Chubby cheeks: one wide, low ellipsoid that broadens the lower face without covering it.
+      const cheeks = new THREE.Mesh(new THREE.SphereGeometry(R, 32, 20), skin);
+      cheeks.scale.set(1.14, 0.82, 0.8); cheeks.position.set(0, -0.2 * R, -0.02 * R); head.add(cheeks);
+      // A round snout that sticks out, with two nostrils on its flat front.
+      const snoutMat = toon(mix(L.skin, '#ef6f80', 0.42));
+      const snout = new THREE.Mesh(new THREE.LatheGeometry(vec2s([[0.29, 0], [0.305, 0.2], [0.3, 0.29], [0.26, 0.345], [0.15, 0.37], [0.001, 0.375]]
+        .map(([r, y]) => [r * R, y * R])), 28).rotateX(Math.PI / 2), snoutMat);
+      snout.scale.y = 0.76; snout.position.set(0, -0.2 * R, 0.86 * R); head.add(snout);
+      const nostrilMat = new THREE.MeshBasicMaterial({ color: '#b5485c' });
+      // Big leaf-shaped ears that stand up and out, with lighter pink insides.
+      const earG = new THREE.LatheGeometry(vec2s([[0.001, -0.05], [0.17, 0], [0.285, 0.2], [0.31, 0.4], [0.26, 0.62], [0.15, 0.83], [0.05, 0.96], [0.001, 1.0]]
+        .map(([r, y]) => [r * R, y * R])), 20);
+      const innerMat = toon(mix(L.skin, '#f0707c', 0.5));
       for (const sx of [-1, 1]) {
-        const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.06 * R, 10, 8), toon('#8a3d4c'));
-        nostril.scale.set(0.6, 1, 0.3); nostril.position.set(sx * 0.09 * R, -0.24 * R, 1.07 * R); head.add(nostril);
-        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.36 * R, 0.72 * R, 16), skin);
-        ear.scale.z = 0.32; ear.position.set(sx * 0.66 * R, 0.92 * R, -0.05 * R); ear.rotation.z = -sx * 0.5; head.add(ear);
-        const inner = new THREE.Mesh(new THREE.ConeGeometry(0.23 * R, 0.5 * R, 16), toon('#ff9fb0'));
-        inner.scale.z = 0.2; inner.position.set(sx * 0.65 * R, 0.88 * R, 0.04 * R); inner.rotation.z = -sx * 0.5; head.add(inner);
+        const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.075 * R, 12, 8), nostrilMat);
+        nostril.scale.set(0.55, 1, 0.25); nostril.position.set(sx * 0.105 * R, -0.195 * R, 1.228 * R); nostril.rotation.z = sx * 0.2; head.add(nostril);
+        const ear = new THREE.Group();
+        const outer = new THREE.Mesh(earG, skin); outer.scale.z = 0.34;
+        const inner = new THREE.Mesh(earG, innerMat); inner.scale.set(0.66, 0.74, 0.22); inner.position.set(0, 0.1 * R, 0.058 * R);
+        ear.add(outer, inner);
+        ear.position.set(sx * 0.6 * R, 0.58 * R, -0.08 * R); ear.rotation.set(-0.1, sx * 0.5, -sx * 0.72); ear.scale.setScalar(1.12); head.add(ear);
+      }
+      // A little tuft on top of the head.
+      for (const [tx, tz] of [[-0.09, -0.35], [0, 0], [0.09, 0.35]]) {
+        const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.05 * R, 0.17 * R, 8), skin);
+        tuft.position.set(tx * R, 1.03 * R, 0.08 * R); tuft.rotation.z = tz; head.add(tuft);
       }
     }
 
@@ -1164,6 +1212,11 @@ export class Character {
     for (const s of [-1, 1]) {
       const g = onSphere(new THREE.CircleGeometry(0.17 * R, 24), s * 0.56 * R, -0.3 * R, R * 1.008);
       head.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#e0606a', transparent: true, opacity: 0.11, depthWrite: false })));
+      if (sp === 'pig') {
+        // Rosier cheeks for the piglet.
+        const g2 = onSphere(new THREE.CircleGeometry(0.15 * R, 24), s * 0.6 * R, -0.33 * R, R * 1.012);
+        head.add(new THREE.Mesh(g2, new THREE.MeshBasicMaterial({ color: '#f0567a', transparent: true, opacity: 0.2, depthWrite: false })));
+      }
     }
 
     // Eyes: round eyeballs, shaped by an upper and a lower lid (almond or round, per character).
@@ -1196,7 +1249,7 @@ export class Character {
       group.add(gaze);
       const lidG = () => new THREE.SphereGeometry(re * 1.07, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2);
       const lid = new THREE.Mesh(lidG(), skin);
-      const lashG = new THREE.TorusGeometry(re * 1.07, re * 0.12, 6, 24, Math.PI);
+      const lashG = new THREE.TorusGeometry(re * 1.07, re * (sp === 'pig' ? 0.07 : 0.12), 6, 24, Math.PI);
       lashG.rotateX(Math.PI / 2);
       lid.add(new THREE.Mesh(lashG, liner));
       if (E.wing) {
@@ -1213,7 +1266,7 @@ export class Character {
       head.add(group);
 
       // Brow: a thick arch that hugs the forehead.
-      const browY = ey + 0.34 * R, bx = s * ex * 1.02, bpts: THREE.Vector3[] = [];
+      const browY = ey + (sp === 'pig' ? 0.47 : 0.34) * R, bx = s * ex * 1.02, bpts: THREE.Vector3[] = [];
       const bz = Math.sqrt((R * 1.0) ** 2 - bx * bx - browY * browY);
       for (let i = 0; i <= 8; i++) {
         const t = i / 8 * 2 - 1, x = bx + s * t * 0.22 * R, y = browY + (0.06 * (1 - t * t) - 0.035 * Math.max(0, t)) * R;
@@ -1222,6 +1275,7 @@ export class Character {
       const brow = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bpts), 16, 0.032 * R * Math.max(B.brow, 0.1), 6, false), browMat);
       brow.visible = B.brow > 0;
       brow.scale.y = 1.25;
+      if (sp === 'pig') brow.scale.x = 0.6;   // short, thin brows high above the eyes
       brow.position.set(bx, browY, bz);
       head.add(brow);
       this.eyes.push({ group, gaze, lid, lower, brow, browY, side: s });
