@@ -99,9 +99,11 @@ interface BodySpec {
   brow: number; nose: number;
 }
 /** Characters that are rigged 3D models loaded from files rather than built from shapes. */
-const MODEL_FILES: Partial<Record<Body, { model: string; face: string | null; name: string; toon?: boolean }>> = {
+const MODEL_FILES: Partial<Record<Body, { model: string; face: string | null; name: string; toon?: boolean; armClear?: number; upperView?: number }>> = {
   realistic: { model: 'islander-rigged.glb', face: 'islander-face.json', name: 'realistic character' },
-  little3d: { model: 'little-rigged.glb', face: 'little-face.json', name: 'detailed little islander', toon: true },
+  little3d: { model: 'little-rigged.glb', face: 'little-face.json', name: 'detailed little islander', toon: true, armClear: 28,
+    // Her skeleton's hips sit high, at the tummy, so the upper-body view reaches further down to show her dress.
+    upperView: 1.3 },
 };
 
 const BODIES: Record<Body, BodySpec> = {
@@ -1058,6 +1060,8 @@ export class Character {
   onBodyChange: (() => void) | null = null;
   /** Called when a model fails to load. */
   onLoadError: ((msg: string) => void) | null = null;
+  /** How much taller the upper-body view is than "from the hips up" (for bodies whose hips sit high). */
+  upperView = 1;
   private lidOpen = -0.78; private lowerLid = -2.15;
   /** The rooster's lower beak, which opens with the mouth. */
   private beakLow: THREE.Object3D | null = null;
@@ -1098,6 +1102,7 @@ export class Character {
     const L = this.look, B = BODIES[L.body] ?? BODIES.voyager;
     Object.assign(P, B.p);
     const file = MODEL_FILES[L.body];
+    this.upperView = file?.upperView ?? 1;
     if (file) {
       // Load the rigged model; once it arrives, measure it so the rig and camera match its body.
       const base = `${import.meta.env.BASE_URL}characters/`;
@@ -1105,7 +1110,7 @@ export class Character {
         if (this.rigged !== model) return;          // the look changed while it was loading
         if (m.size) Object.assign(P, m.size);
         this.onBodyChange?.();
-      }, () => this.onLoadError?.(`The ${file.name} could not be loaded.`), file.toon);
+      }, () => this.onLoadError?.(`The ${file.name} could not be loaded.`), { toon: file.toon, armClear: file.armClear });
       this.rigged = model;
       this.group.add(model.group);
       return;

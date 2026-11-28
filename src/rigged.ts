@@ -18,6 +18,7 @@ const BONES = ['Hips', 'Spine02', 'Spine01', 'Spine', 'neck', 'Head', 'head_end'
   'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'] as const;
 
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3();
+const v4 = new THREE.Vector3(), v5 = new THREE.Vector3(), v6 = new THREE.Vector3(), v7 = new THREE.Vector3(), v8 = new THREE.Vector3();
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m4 = new THREE.Matrix4();
 
 /** Rotation that turns direction `a` onto direction `b` (both normalised). */
@@ -61,11 +62,17 @@ export class RiggedModel {
   private restShoulderFrame = new THREE.Quaternion();
   private face: FaceRig | null = null;
 
+  private restLocal = new Map<THREE.Bone, THREE.Vector3>();         // rest offset of each bone from its parent
+  private armClear: number;
+
   /**
    * `faceUrl` is the map of its eyelids, lips and brows; without it the face stays still.
    * `toon` redraws it with the same stepped cartoon shading as the hand-built characters.
+   * `armClear` (degrees) keeps the arms at least that far out from the body, for wide clothes.
    */
-  constructor(url: string, faceUrl: string | null, onReady: (m: RiggedModel) => void, onError: (e: unknown) => void, toon = false) {
+  constructor(url: string, faceUrl: string | null, onReady: (m: RiggedModel) => void, onError: (e: unknown) => void,
+    { toon = false, armClear = 0 }: { toon?: boolean; armClear?: number } = {}) {
+    this.armClear = Math.sin(THREE.MathUtils.degToRad(armClear));
     this.group.add(this.root);
     const faceMap: Promise<FaceMap | null> = faceUrl
       ? fetch(faceUrl).then((r) => (r.ok ? r.json() : null)).catch(() => null)
@@ -107,6 +114,7 @@ export class RiggedModel {
       this.restWorld.set(bone, bone.getWorldQuaternion(new THREE.Quaternion()).premultiply(invQ));
       this.restPos.set(name, bone.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv));
       this.delta.set(bone, new THREE.Quaternion());
+      this.restLocal.set(bone, bone.position.clone());
     }
     const walk = (o: THREE.Object3D) => { if ((o as THREE.Bone).isBone) this.order.push(o as THREE.Bone); o.children.forEach(walk); };
     walk(this.root);
@@ -135,6 +143,16 @@ export class RiggedModel {
     return box.min.clone().applyMatrix4(inv).y;
   }
 
+  /** `to`, moved if needed so the segment from `from` leans out along `out` by at least `armClear`. */
+  private clear(from: THREE.Vector3, to: THREE.Vector3, out: THREE.Vector3, result: THREE.Vector3) {
+    const d = v8.subVectors(to, from), len = d.length();
+    if (!this.armClear || len < 1e-6) return result.copy(to);
+    d.divideScalar(len);
+    const lean = d.dot(out);
+    if (lean < this.armClear) d.addScaledVector(out, this.armClear - lean).normalize();
+    return result.copy(from).addScaledVector(d, len);
+  }
+
   /** Turns the bones to follow the pose, and scales the model to the tracked shoulders. */
   apply(p: Pose, face?: FaceState) {
     if (!this.ready || !this.size) return;
@@ -144,6 +162,26 @@ export class RiggedModel {
     const scale = p.shL.distanceTo(p.shR) / (2 * S.shoulderHalf) || 1;
     this.root.scale.setScalar(scale);
     this.root.position.copy(p.hipC).addScaledVector(this.p('Hips'), -scale);
+
+    // Stretch each part to the tracked body's own proportions. In puppet mode the pose is already built
+    // from the model's measurements, so nothing changes; laid over a real person (whose head, arms and
+    // legs are proportioned unlike a cartoon toddler's) each part grows or shrinks to cover theirs.
+    const fit = (bone: string, want: number, rest: number) => {
+      const b = this.bones.get(bone); if (!b) return;
+      const f = rest > 1e-6 && want > 1e-6 ? THREE.MathUtils.clamp(want / (rest * scale), 0.5, 3) : 1;
+      b.position.copy(this.restLocal.get(b)!).multiplyScalar(f);
+    };
+    const torso = p.hipC.distanceTo(p.shC);
+    for (const n of ['Spine02', 'Spine01', 'Spine', 'neck']) fit(n, torso, S.torso);
+    for (const s of ['Left', 'Right'] as const) {
+      const L = s === 'Left';
+      fit(s + 'ForeArm', (L ? p.shL : p.shR).distanceTo(L ? p.elbowL : p.elbowR), S.upperArm);
+      fit(s + 'Hand', (L ? p.elbowL : p.elbowR).distanceTo(L ? p.wristL : p.wristR), S.foreArm);
+      fit(s + 'Leg', p.legsVisible ? (L ? p.hipL : p.hipR).distanceTo(L ? p.kneeL : p.kneeR) : 0, S.upperLeg);
+      fit(s + 'Foot', p.legsVisible ? (L ? p.kneeL : p.kneeR).distanceTo(L ? p.ankleL : p.ankleR) : 0, S.lowerLeg);
+    }
+    // The head matches the tracked head (headScale is relative to the measured head, which is the model's own).
+    this.b('Head').scale.setScalar(THREE.MathUtils.clamp((p.headScale || 1) / scale, 0.3, 4));
 
     const up = v1.subVectors(p.shC, p.hipC).normalize().clone();
     const hipQ = frameQ(new THREE.Vector3().subVectors(p.hipL, p.hipR), up, new THREE.Quaternion()).multiply(q1.copy(this.restHipFrame).invert());
@@ -168,8 +206,13 @@ export class RiggedModel {
     for (const s of ['Left', 'Right'] as const) {
       const L = s === 'Left';
       set(s + 'Shoulder', shQ);
-      const arm = aim(s + 'Arm', s + 'ForeArm', shQ, L ? p.shL : p.shR, L ? p.elbowL : p.elbowR);
-      const fore = aim(s + 'ForeArm', s + 'Hand', arm, L ? p.elbowL : p.elbowR, L ? p.wristL : p.wristR);
+      // Arms swing out from the body at least `armClear`, so they never pass through a wide skirt.
+      const sh = L ? p.shL : p.shR;
+      const out = v4.subVectors(L ? p.shL : p.shR, L ? p.shR : p.shL).normalize();
+      const elbow = this.clear(sh, L ? p.elbowL : p.elbowR, out, v5);
+      const wrist = this.clear(elbow, v6.copy(L ? p.wristL : p.wristR).add(v7.subVectors(elbow, L ? p.elbowL : p.elbowR)), out, v6);
+      const arm = aim(s + 'Arm', s + 'ForeArm', shQ, sh, elbow);
+      const fore = aim(s + 'ForeArm', s + 'Hand', arm, elbow, wrist);
       set(s + 'Hand', fore);
       const thigh = aim(s + 'UpLeg', s + 'Leg', hipQ, L ? p.hipL : p.hipR, L ? p.kneeL : p.kneeR);
       const shin = aim(s + 'Leg', s + 'Foot', thigh, L ? p.kneeL : p.kneeR, L ? p.ankleL : p.ankleR);

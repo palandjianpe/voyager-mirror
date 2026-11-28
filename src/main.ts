@@ -72,7 +72,9 @@ function resize() {
   const [h, w, cy] = framing === 'face'
     ? [P.headR * 3.5, P.headR * 3.06, topY - P.headR * 0.9]
     : framing === 'upper'
-      ? [(topY - hipY) * 1.6, (topY - hipY) * 1.5, hipY + (topY - hipY) * 0.6]
+      // Taller by the character's upperView, keeping the top edge where it was.
+      ? [(topY - hipY) * 1.6 * character.upperView, (topY - hipY) * 1.5 * character.upperView,
+        hipY + (topY - hipY) * (0.6 + 0.8 * (1 - character.upperView))]
       : [topY * 1.65, topY * 1.3, topY * 0.58];
   const dist = Math.max(h / (2 * tan), w / (2 * tan * aspect));
   faceDist = dist; camAim.set(0, cy, 0);
